@@ -6,6 +6,7 @@ import { haplotypePanel } from './haplotype.js?v=BUILD';
 import { CONFIRM, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
 import { renderData, renderFiles, renderMethod, renderReport } from './pages.js?v=BUILD';
 import { loadPopulations } from './populations.js?v=BUILD';
+import { loadPositions, positionsFold, positionsGrid, referenceWords } from './positions.js?v=BUILD';
 import { isCandidate, on, show, state } from './state.js?v=BUILD';
 import { given, number, parseAlignments, parseTSV } from './tsv.js?v=BUILD';
 import { changeWords, detailSection, scoreWords, variantTable } from './variants.js?v=BUILD';
@@ -27,6 +28,7 @@ export function display(files, warnings, summary = []) {
     state.variants.get(row.allele_name).push(row);
   }
   loadPopulations(files);
+  loadPositions(files);
   state.alignments = parseAlignments(files['alignments.txt']);
   rememberVerdicts(files);
   state.verdict = '';
@@ -58,7 +60,7 @@ function scorePill(allele) {
   const score = Number(allele.min_score);
   const t = Math.max(-1, Math.min(1, Math.log10(score) / 2));
   const tone = `color-mix(in srgb, var(${t >= 0 ? '--supported' : '--confirm'}) ${Math.round(100 * Math.abs(t))}%, var(--grey))`;
-  return el('span', { class: 'score-pill', style: `--tone:${tone}`, title: `Weakest score among the differences of this allele: ${scoreText(score)} (${scoreWords(score)}). An allele is only as well supported by frequency as its weakest difference.` },
+  return el('span', { class: 'score-pill', style: `--tone:${tone}`, title: `Weakest score among the bases this allele is judged by: ${scoreText(score)} (${scoreWords(score)}). These are its differences from the reference and the reference bases it has where another allele of its gene differs. An allele is only as well supported by frequency as its weakest base.` },
     el('i', { 'aria-hidden': 'true' }), `score ${scoreText(score)}`);
 }
 
@@ -224,7 +226,7 @@ export function renderAlleles() {
   for (const allele of rows) {
     if (allele.gene !== gene) {
       gene = allele.gene;
-      group = el('section', { class: 'gene' }, el('h3', { text: gene }));
+      group = el('section', { class: 'gene' }, el('h3', { text: gene }), positionsFold(gene));
       list.append(group);
     }
     group.append(alleleCard(allele));
@@ -288,15 +290,16 @@ function placementNote(allele) {
  *  the numbers of its weakest difference. */
 function verdictRule(allele, variants) {
   if (!['inconclusive', 'needs_confirmation'].includes(allele.verdict) || allele.filters === 'sequence_not_in_panel') return null;
-  const open = variants.filter((v) => v.verdict === allele.verdict);
+  const open = [...variants, ...(state.reference.get(allele.allele_name) || [])].filter((v) => v.verdict === allele.verdict);
   if (!open.length) return null;
   const weakest = open.reduce((low, v) => (given(v.score) && (!given(low.score) || Number(v.score) < Number(low.score)) ? v : low), open[0]);
-  const name = given(weakest.rsid) ? weakest.rsid : `the ${changeWords(weakest)} at position ${weakest.aln_pos}`;
+  const what = weakest.carries === 'reference' ? `reference base ${weakest.reference_bases}` : changeWords(weakest);
+  const name = given(weakest.rsid) ? `${weakest.rsid}${weakest.carries === 'reference' ? ' (where the allele has the reference base)' : ''}` : `the ${what} at position ${weakest.aln_pos}`;
   const scored = given(weakest.score) ? `${name} scores ${scoreText(Number(weakest.score))}` : `${name} has no score and ${weakest.class === 'absent' ? 'was never seen' : 'was seen too rarely to tell'}`;
   const rule = allele.verdict === 'needs_confirmation'
     ? `A score of ${CONFIRM} or less means the frequency is what an arbitrary base change looks like, so the allele needs confirmation.`
     : `A score between ${CONFIRM} and ${state.limit} means the frequency cannot tell either way, so the allele is inconclusive.`;
-  return el('p', { class: 'muted', text: `An allele is only as well supported as its weakest difference: ${scored}. ${given(weakest.score) ? rule : ''} The limits are ${CONFIRM} for "needs confirmation" and ${state.limit} for "supported"; the haplotype check can still support an allele whose differences fall short.` });
+  return el('p', { class: 'muted', text: `An allele is only as well supported as its weakest base: ${scored}. ${given(weakest.score) ? rule : ''} The limits are ${CONFIRM} for "needs confirmation" and ${state.limit} for "supported"; the haplotype check can still support an allele whose single bases fall short.` });
 }
 
 function alleleDetail(allele) {
@@ -308,8 +311,14 @@ function alleleDetail(allele) {
     el('p', { class: 'reason' }, badge(allele.verdict), ' ', idWords(allele.reason).replace(/variant\(s\)/g, variants.length === 1 ? 'difference' : 'differences').replace(/\bvariants\b/g, 'differences')),
     verdictRule(allele, variants),
     placement,
-    given(allele.notes) ? el('p', { class: 'muted', text: `Keep in mind: ${allele.notes.replace(/difference\(s\)/g, 'differences').replace(' (column site_quality says why)', '')}.` }) : null)];
+    given(allele.notes) ? el('p', { class: 'muted', text: `Keep in mind: ${allele.notes.replace(/(\d+) difference\(s\)/g, (_, n) => plural(Number(n), 'difference')).replace(' (column site_quality says why)', '')}.` }) : null)];
   if (variants.length) parts.push(detailSection('Differences from the reference genome', 'Is each difference, taken by itself, carried by people?', variantTable(variants, opened)));
+  const across = referenceWords(allele);
+  if (across || (variants.length && state.genes.has(allele.gene))) {
+    parts.push(detailSection(`The variable positions of ${allele.gene}`, 'What does this allele have where any allele of the gene differs, and is that base carried by people?',
+      across ? el('p', { text: across }) : el('p', { text: `No other allele of ${allele.gene} differs from the reference at a position where this one does not.` }),
+      positionsGrid(allele.gene, allele.allele_name)));
+  }
   const hap = haplotypePanel(allele);
   if (hap) parts.push(hap);
   const block = state.alignments.get(allele.gene);

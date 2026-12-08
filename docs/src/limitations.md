@@ -76,6 +76,13 @@
   often: of artificial single-base changes of real alleles, 5.3% of the
   transitions and 1.8% of the transversions come out `supported`. An
   error that is a transition is somewhat more likely to pass.
+- **The positions judged depend on the alleles given.** An allele is
+  judged where the alleles of its gene in the input vary. The same allele
+  in a larger set is judged at more positions. In practice this seldom
+  changes a verdict, because a reference base is nearly always frequent:
+  in the worked example all 5,856 reference bases that could be looked up
+  are `common`. It matters where the reference genome itself has a rare
+  base.
 - **One difference at a time.** The class and the score are computed per
   difference and are not corrected for the number of differences or
   alleles in a run. A run of thousands of candidates will contain some

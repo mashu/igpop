@@ -7,7 +7,8 @@ use crate::assess::{AlleleResult, VariantResult};
 use crate::evidence::Evidence;
 use crate::locus::Called;
 
-/// One row of `variants.tsv`.
+/// One base of an allele with what was concluded about it: a row of
+/// `variants.tsv` (differences) or of `positions.tsv` (every judged base).
 pub struct VariantRow<'a> {
     pub ev: &'a Evidence,
     pub allele: &'a AlleleResult<'a>,
@@ -74,17 +75,7 @@ pub fn variants_table<'a>() -> Table<VariantRow<'a>> {
         .col("class", |r: &R| r.v.class.as_str().to_string())
         .col("class_basis", |r: &R| r.v.basis.clone().unwrap_or_else(|| ".".to_string()))
         .col("class_p", |r: &R| r.v.class_p.map_or(".".to_string(), num))
-        .col("site_quality", |r: &R| {
-            if r.v.site_qc.is_empty() {
-                ".".to_string()
-            } else {
-                r.v.site_qc
-                    .iter()
-                    .map(|(dataset, failed)| format!("{dataset}:{}", failed.join(",")))
-                    .collect::<Vec<_>>()
-                    .join(";")
-            }
-        })
+        .col("site_quality", |r: &R| r.v.site_quality())
         .col("dbsnp_common", |r: &R| {
             match (r.ev.sources.dbsnp.is_some(), r.ev.dbsnp.common.contains(&r.v.lookup)) {
                 (false, _) => ".",

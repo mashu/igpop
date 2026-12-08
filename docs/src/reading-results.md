@@ -11,6 +11,12 @@ believable difference. Second, independently: if chromosomes with exactly
 the allele's sequence exist in phased genomes, the allele is real whatever
 its single differences look like.
 
+The alleles of a gene are judged together. Wherever one of them differs
+from the reference, every other allele of the gene is judged at that
+position too, by the reference base it has there. So an allele is judged
+at every position where its gene varies, not only where it differs itself
+([Method](method.md#every-allele-is-judged-at-every-variable-position-of-its-gene)).
+
 ## Verdicts
 
 Every allele (in `alleles.tsv` and in the report) and every variant (in
@@ -18,11 +24,11 @@ Every allele (in `alleles.tsv` and in the report) and every variant (in
 
 | Verdict | What it means | What to do |
 |---|---|---|
-| `supported` | Every difference is an established population variant (`supported_by` = `frequency`), or the exact sequence of the allele is established on phased chromosomes (`haplotype`), or both. | Nothing. Population data back this allele. |
-| `inconclusive` | At least one difference is seen in people, but so rarely that real rare variants and errors look alike. | Decide with your own evidence: seen in several unrelated individuals, in both chains of a haplotype analysis, in genomic DNA? |
-| `needs_confirmation` | At least one difference is absent, or nearly absent, from all population data: it looks like an arbitrary base change. | Do not accept on repertoire data alone. Confirm independently (genomic sequencing, more individuals), then it may well be a real private allele. |
+| `supported` | Every difference is an established population variant, and so is the reference base wherever another allele of the gene differs (`supported_by` = `frequency`), or the exact sequence of the allele is established on phased chromosomes (`haplotype`), or both. | Nothing. Population data back this allele. |
+| `inconclusive` | At least one base the allele is judged by is seen in people, but so rarely that real rare variants and errors look alike. | Decide with your own evidence: seen in several unrelated individuals, in both chains of a haplotype analysis, in genomic DNA? |
+| `needs_confirmation` | At least one base the allele is judged by is absent, or nearly absent, from all population data: it looks like an arbitrary base change. | Do not accept on repertoire data alone. Confirm independently (genomic sequencing, more individuals), then it may well be a real private allele. |
 | `not_assessed` | No population data could be read for at least one difference. | See the reason and the notes; usually the gene lies outside the chromosomes of the reference, where no population data are read. |
-| `matches_reference` | No difference from the reference genome. | Nothing to assess. |
+| `matches_reference` | No difference from the reference genome, and no unsupported reference base at a position where another allele of the gene differs. | Nothing to do. |
 | `not_placed` | The allele could not be aligned to a locus. | See the reason: gene missing from the coordinates, or the sequence is too different from its gene. |
 
 The verdict is about **population support, not truth**. `supported` does not
@@ -52,7 +58,17 @@ one family has no population support either.
 
 Read a variant as `rsID(reference base > allele base : position in your
 allele, position in the genome)`. A `.` instead of an rsID means dbSNP has
-no entry for this change. Bases are written on the reference strand, so for
+no entry for this change. A reference base that the allele is judged by is
+written `rsID(=base:position in your allele,position in the genome)`, and
+the reason says so in words:
+
+```
+the reference base at 1 of 7 other variable position(s) of the gene with weak population support: rs374197820(=T:2,106185193)
+```
+
+This allele has the reference base at seven positions where other alleles
+of its gene differ, and at one of them the reference base itself is rare in
+people. Bases are written on the reference strand, so for
 IGH genes (minus strand) they are the complement of what your FASTA shows;
 the position in the allele counts along your sequence as supplied.
 

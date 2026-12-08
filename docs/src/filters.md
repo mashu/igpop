@@ -13,6 +13,10 @@ Nothing is ever dropped silently: an allele missing from `final.tsv` is in
 
 ## Reasons for a variant
 
+The same reasons apply to a reference base that an allele is judged by
+(where another allele of its gene differs); those rows are in
+`positions.tsv`.
+
 A variant that is not `supported` by frequency gets two reasons, separated by a comma:
 first **what the data show**, then **how that scores**. A `supported`
 variant has `.`.

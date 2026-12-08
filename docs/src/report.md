@@ -9,11 +9,14 @@ automatic.
 ## 1. Result at a glance
 
 Number of alleles per verdict, split into trusted alleles and candidates.
+Below the table, one sentence counts the bases that were judged: the
+differences of the alleles, and the reference bases they have where another
+allele of their gene differs, with the number of those that lack support.
 
 ## 2. Alleles to look at
 
 Three lists: `needs_confirmation`, `inconclusive` and `not_assessed`, each
-with the variants responsible, the outcome of the haplotype check, and any
+with the variants and reference bases responsible, the outcome of the haplotype check, and any
 notes. This is the working list.
 
 ## Haplotype check

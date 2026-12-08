@@ -10,7 +10,8 @@ applicable or not available"; `-` in `evidence` means "no record".
 | File | One row per | Holds |
 |---|---|---|
 | `variants.tsv` | difference of an allele | verdict, score, class, and where the evidence comes from |
-| `populations.tsv` | difference and group of people | copies, chromosomes, frequency with its bounds |
+| `positions.tsv` | allele and variable position of its gene | the base the allele has there, difference or reference, with its verdict and score |
+| `populations.tsv` | judged base and group of people | copies, chromosomes, frequency with its bounds |
 | `site_quality.tsv` | difference and dataset | what the dataset says about the site |
 | `datasets.tsv` | group of people of the run | size, whether it was used and why not |
 | `alleles.tsv`, `final.tsv` | allele | verdict, reason, haplotype check |
@@ -20,7 +21,10 @@ applicable or not available"; `-` in `evidence` means "no record".
 
 A difference is identified everywhere by the same five columns: `build`,
 `contig`, `genome_pos`, `reference_bases`, `query_variant`. Use them to
-join `variants.tsv` with `populations.tsv` and `site_quality.tsv`.
+join `variants.tsv` with `populations.tsv` and `site_quality.tsv`. A
+reference base that an allele is judged by has the same five columns, with
+`query_variant` equal to `reference_bases` (in `positions.tsv` the fifth
+column is called `allele_bases`).
 
 ## `<prefix>.variants.tsv`
 
@@ -85,20 +89,43 @@ alternate allele.
 | `locus_status` | `ok`, or `ambiguous_locus` if the allele aligns at least as well to another locus. |
 | `shares_locus_with` | Other genes annotated at exactly the same interval. Population data at such a locus mixes reads from all of them. |
 
-## `<prefix>.populations.tsv`
+## `<prefix>.positions.tsv`
 
-The evidence itself: one row per difference and per group of people that
-looked at its position. Everything igpop concludes about a difference is
-computed from its rows here.
+Every allele at every position it is judged at: its own differences, and
+the reference base it has wherever another allele of its gene differs by a
+single base ([Method, step 2](method.md#every-allele-is-judged-at-every-variable-position-of-its-gene)).
+Read gene by gene, the table is a grid: alleles down, variable positions
+across, one judged base in every cell.
 
 | Column | Meaning |
 |---|---|
-| `build`, `contig`, `genome_pos`, `reference_bases`, `query_variant` | The difference, as in `variants.tsv`. |
+| `allele_name`, `gene`, `build`, `contig`, `genome_pos` | The allele and the position. |
+| `aln_pos`, `strand` | The position counted in the allele, and the strand of the gene. |
+| `rsid` | The dbSNP identifier of the difference; for a reference base, the identifier dbSNP has at the position. `.` if none. |
+| `carries` | `difference`: the allele differs from the reference here (the row is also in `variants.tsv`). `reference`: the allele has the reference base, and another allele of the gene differs. |
+| `type` | `SNV`, `INS`, `DEL` for a difference; `REF` for a reference base. |
+| `reference_bases`, `allele_bases` | The reference and what the allele has, on the forward strand of the genome. Equal for a reference base. |
+| `verdict`, `filters`, `score`, `support`, `support_from`, `class`, `data_show`, `site_quality` | As in `variants.tsv`, for this base. For a reference base, `site_quality` lists what the datasets say about the records that vary the position. |
+
+An allele has no row at a variable position it does not reach, or where
+the base lies inside one of its own deletions. Insertions and deletions
+appear only in the rows of the allele that has them.
+
+## `<prefix>.populations.tsv`
+
+The evidence itself: one row per judged base and per group of people that
+looked at its position. Everything igpop concludes about a difference, or
+about a reference base that an allele is judged by, is computed from its
+rows here.
+
+| Column | Meaning |
+|---|---|
+| `build`, `contig`, `genome_pos`, `reference_bases`, `query_variant` | The difference, as in `variants.tsv`. For a reference base, `query_variant` equals `reference_bases`. |
 | `rsid` | Its dbSNP identifier, or `.`. |
 | `dataset` | `1kGP_30x`, `gnomAD_v4.1`, `ALFA`, `GenomeAsia`, `ToMMo_61k`, `WBBC`, or `dbSNP` for a study relayed by dbSNP (on GRCh37: `1kGP_phase3`, `gnomAD_v2.1`, `dbSNP`). |
 | `group` | The group of people within the dataset: `AFR`, `nfe`, `Japanese`, `South China`, `TOPMED`, ... Described in `datasets.tsv`. |
 | `counts` | `reported`: the dataset gives copies and chromosomes. `estimated`: a study relayed by dbSNP gives a frequency only; the counts are worked out from it and from the estimated size of the study. |
-| `AC`, `AN` | Copies of the allele, and chromosomes examined at this position. `AC` is 0 where a dataset that examines every position has no record of the difference. |
+| `AC`, `AN` | Copies of the base, and chromosomes examined at this position. `AC` is 0 where a dataset that examines every position has no record of the difference. For a reference base, `AC` is `AN` minus the copies of every record that replaces or removes the base. |
 | `AF` | `AC / AN`. |
 | `AF_lower95`, `AF_upper95` | The lowest and the highest frequency the counts are compatible with (exact one-sided 95% bounds). |
 
@@ -155,11 +182,11 @@ the rows with verdict `supported` (by frequency or by haplotype) or
 | Column | Meaning |
 |---|---|
 | `allele_name`, `gene`, `build` | As above. |
-| `verdict` | By frequency, the verdict of the allele's weakest variant; raised to `supported` when the haplotype check supports the allele. Or `matches_reference` (no variants), or `not_placed`. |
+| `verdict` | By frequency, the verdict of the allele's weakest base: a difference, or a reference base at another variable position of its gene. Raised to `supported` when the haplotype check supports the allele. Or `matches_reference` (no variants, and no unsupported reference base), or `not_placed`. |
 | `supported_by` | `frequency`, `haplotype` or `frequency+haplotype` for a supported allele; `.` otherwise. |
-| `filters` | Reasons of the variants that fail by frequency, with counts, e.g. `never_observed:1,low_score:1`; `no_coordinates` or `low_identity` if not placed; `.` if none. An allele supported by haplotype keeps them: they say why frequency alone did not suffice. |
+| `filters` | Reasons of the variants, and of the reference bases, that fail by frequency, with counts, e.g. `never_observed:1,low_score:1`; `no_coordinates` or `low_identity` if not placed; `.` if none. An allele supported by haplotype keeps them: they say why frequency alone did not suffice. |
 | `hap_status` | Outcome of the [haplotype check](haplotypes.md): `found_exact`, `found_with_extra`, `not_found`, `incomplete`, `untestable`, `not_checked`. |
-| `reason` | The variants behind the verdict, or why the allele was not placed. |
+| `reason` | The variants and reference bases behind the verdict, or why the allele was not placed. |
 | `notes` | Circumstances to keep in mind: ambiguous or shared locus, truncated allele, variants at sites failing site QC. |
 | `locus_status` | `ok`, `ambiguous_locus`, `low_identity`, or `no_coordinates`. |
 | `shares_locus_with` | As above. |
@@ -167,9 +194,11 @@ the rows with verdict `supported` (by frequency or by haplotype) or
 | `yardstick` | Why the allele calibrates the score: `named` (trusted), `haplotype` (two or more differences confirmed together on phased chromosomes), or `.`. |
 | `missing_5prime`, `missing_3prime` | Bases of the gene interval that the allele does not reach at its 5' and 3' ends. A truncated allele is reported here, not as extra variants. |
 | `n_variants` | Number of differences from the reference. |
-| `min_score`, `min_score_variant` | The lowest score among the allele's single-base variants, and which variant it is. An allele is only as well supported as its weakest variant. |
+| `reference_positions` | Number of positions where the allele has the reference base and another allele of its gene differs: the reference bases it is judged by. |
+| `reference_unsupported`, `reference_unsupported_str` | Number and list of those reference bases with verdict `inconclusive` or `needs_confirmation`. They count against the allele like unsupported variants. |
+| `min_score`, `min_score_base` | The lowest score among the bases the allele is judged by, and which base it is. An allele is only as well supported as its weakest base. An allele identical to the reference has a value here when it is judged by reference bases. |
 | `common`, `common_str` | Number and list of variants with `class = common`. |
-| `uncommon`, `uncommon_str` | Number and list of all variants **not** classed common (`uncommon` + `absent` + `not_assessed`). Same meaning as in IgSNPer. |
+| `uncommon`, `uncommon_str` | Number and list of all variants **not** classed common (`uncommon` + `absent` + `not_assessed`). These are the allele's own differences; reference bases are counted in `reference_unsupported`. |
 | `absent`, `absent_str` | The subset never seen in any dataset. |
 | `not_assessed` | The subset for which no dataset could be consulted. |
 | `site_qc_flagged`, `site_qc_flagged_str` | Variants at a site that fails a criterion in some dataset (`site_quality` in `variants.tsv` is not `.`). These overlap the classes above. |
@@ -186,6 +215,7 @@ the rows with verdict `supported` (by frequency or by haplotype) or
 | `hap_carrying`, `hap_carrying_AF`, `hap_carrying_AFR` ... | Chromosomes carrying all tested variants, with or without others. |
 
 Variant lists use `rsid(REF>ALT:aln_pos,genome_pos)`, separated by `;`.
+A reference base is written `rsid(=REF:aln_pos,genome_pos)`.
 
 `uncommon` and `min_score` tell the same story at different resolution:
 more uncommon variants go with a lower `min_score`, but two alleles with

@@ -40,11 +40,11 @@ pub(super) fn write_report(r: &View) -> String {
     let _ = writeln!(o, "| verdict | alleles | trusted | candidates | meaning |");
     let _ = writeln!(o, "|---|---:|---:|---:|---|");
     let meaning = [
-        "every difference from the reference genome is an established population variant",
-        "at least one difference is seen in people, but too rarely to tell real from error",
-        "at least one difference looks like an arbitrary base change: confirm independently",
+        "every base the allele is judged by is established in people, or its exact sequence is",
+        "at least one judged base is seen in people, but too rarely to tell real from error",
+        "at least one judged base looks like an arbitrary base change: confirm independently",
         "no population data could be read for at least one difference",
-        "no difference from the reference genome, nothing to assess",
+        "no difference from the reference genome, and no unsupported reference base",
         "the allele could not be aligned to a locus; see section 3",
     ];
     for (verdict, text) in verdicts.iter().zip(meaning) {
@@ -58,12 +58,15 @@ pub(super) fn write_report(r: &View) -> String {
     }
     let _ = writeln!(
         o,
-        "\nBy frequency, an allele takes the verdict of its weakest difference. An allele whose exact sequence \
-         is established on phased chromosomes is `supported` whatever its single differences say. \
+        "\nEvery allele is judged at every position where an allele of its gene differs from the reference: \
+         at its own differences ({} in this run) and, where it has the reference base and another allele does not, \
+         at that reference base ({}, of which {} lack support; `{}.positions.tsv` lists them all). \
+         By frequency, an allele takes the verdict of its weakest base. An allele whose exact sequence \
+         is established on phased chromosomes is `supported` whatever its single bases say. \
          Of the supported alleles, {} are supported by frequency only, {} by haplotype only and {} by both \
          (column `supported_by`). \"Trusted\" alleles are the ones named as examples of real variation; \
          \"candidates\" are the ones being judged.\n",
-        r.routes[0], r.routes[1], r.routes[2]
+        r.judged[0], r.judged[1], r.judged[2], r.prefix, r.routes[0], r.routes[1], r.routes[2]
     );
 
     let _ = writeln!(o, "## 2. Alleles to look at\n");
@@ -95,9 +98,10 @@ pub(super) fn write_report(r: &View) -> String {
     }
     let _ = writeln!(
         o,
-        "Variants are written as `rsID(reference>allele:position in the allele,position in the genome)`. \
-         Every one of them has a full row of evidence in `{}.variants.tsv`.\n",
-        r.prefix
+        "Variants are written as `rsID(reference>allele:position in the allele,position in the genome)`, \
+         a reference base as `rsID(=base:position in the allele,position in the genome)`. \
+         Every variant has a full row of evidence in `{}.variants.tsv`, every judged base a row in `{}.positions.tsv`.\n",
+        r.prefix, r.prefix
     );
 
     let _ = writeln!(o, "## Haplotype check\n");

@@ -109,7 +109,9 @@ impl Status {
     }
 }
 
-/// One difference between an allele and the reference.
+/// One base of an allele that is judged: a difference from the reference,
+/// or (kind `Ref`) the reference base at a position where another allele
+/// of the same gene differs.
 pub struct Called {
     pub key: Key,
     pub kind: Kind,
@@ -138,6 +140,12 @@ pub struct Placement {
     pub shared: Vec<String>,
     /// Gene bases the allele does not reach at its 5' and 3' ends.
     pub missing: (u64, u64),
+    /// Number of bases of the allele.
+    pub length: usize,
+    /// For every reference position of `span`: where in the aligned query
+    /// the allele has exactly the reference base, `None` where it differs,
+    /// lacks the base or has an N.
+    pub agrees: Vec<Option<usize>>,
     /// Display row over the window, and inserted bases as `pos+SEQ`.
     pub row: Vec<u8>,
     pub insertions: Vec<String>,
@@ -150,6 +158,9 @@ pub struct Placed {
     /// `None` when the gene has no coordinates.
     pub placement: Option<Placement>,
     pub variants: Vec<Called>,
+    /// The reference bases the allele carries where another allele of its
+    /// gene differs by one base (filled by `across_alleles`).
+    pub reference: Vec<Called>,
 }
 
 impl Placed {
@@ -359,7 +370,9 @@ pub fn place_all(
     })
     .into_iter()
     .collect::<Result<_>>()?;
-    Ok(led.into_iter().map(|(placed, _)| placed).chain(followed).collect())
+    let mut placed: Vec<Placed> = led.into_iter().map(|(placed, _)| placed).chain(followed).collect();
+    across_alleles(&mut placed, windows);
+    Ok(placed)
 }
 
 /// Align one allele to the window of its gene (in the orientation that
@@ -381,6 +394,7 @@ fn place(
             status: Status::NoCoordinates,
             placement: None,
             variants: vec![],
+            reference: vec![],
         };
         return Ok((placed, Vec::new()));
     };
@@ -421,12 +435,21 @@ fn place(
     let (low, high) = (span.0.saturating_sub(c.start), c.end.saturating_sub(span.1));
     let missing = if reverse { (high, low) } else { (low, high) };
 
+    let allele_pos = |index: usize| if reverse { query.len() - index } else { index + 1 };
+    let mut agrees = vec![None; aln.ref_end - aln.ref_start];
+    for op in &aln.ops {
+        if let Op::Pair { q, r } = *op {
+            if query[q] == own.seq[r] && query[q] != b'N' {
+                agrees[r - aln.ref_start] = Some(q);
+            }
+        }
+    }
     let mut variants = Vec::new();
     if status != Status::LowIdentity {
         for v in variant::call(&aln, &query, &own.seq).with_context(|| format!("allele {name}"))? {
             variants.push(Called {
                 kind: v.kind(),
-                allele_pos: if reverse { query.len() - v.query_index } else { v.query_index + 1 },
+                allele_pos: allele_pos(v.query_index),
                 strand_pos: v.query_index + 1,
                 reverse,
                 key: (own.start + v.offset as u64, v.reference, v.alternate),
@@ -447,17 +470,122 @@ fn place(
             rival,
             shared,
             missing,
+            length: query.len(),
+            agrees,
             row: render::row(&aln, &query, &own.seq),
             insertions: insertions(&aln, &query, own.start),
         }),
         variants,
+        reference: vec![],
     };
     Ok((placed, scores))
+}
+
+/// Judge every allele at every position where an allele of its gene
+/// differs from the reference by one base: an allele that has the
+/// reference base there gets that base as a `Ref` entry. A base copied
+/// from the reference is evidence only if the reference base itself is
+/// found in people, and that is checked like any difference.
+pub fn across_alleles(placed: &mut [Placed], windows: &[Window]) {
+    let mut sites: HashMap<&str, Vec<u64>> = HashMap::new();
+    for p in placed.iter() {
+        let positions = p.variants.iter().filter(|c| c.kind == Kind::Snv).map(|c| c.key.0);
+        sites.entry(p.gene.as_str()).or_default().extend(positions);
+    }
+    for positions in sites.values_mut() {
+        positions.sort_unstable();
+        positions.dedup();
+    }
+    let checks: Vec<Vec<Called>> = placed
+        .iter()
+        .map(|p| {
+            let Some(at) = p.placement.as_ref().filter(|_| p.status != Status::LowIdentity) else {
+                return Vec::new();
+            };
+            let window = &windows[at.window];
+            sites[p.gene.as_str()]
+                .iter()
+                .filter(|pos| (at.span.0..=at.span.1).contains(pos))
+                .filter_map(|pos| {
+                    let index = at.agrees[(pos - at.span.0) as usize]?;
+                    Some(Called {
+                        key: variant::reference_base(*pos, window.seq[(pos - window.start) as usize]),
+                        kind: Kind::Ref,
+                        allele_pos: if at.reverse { at.length - index } else { index + 1 },
+                        strand_pos: index + 1,
+                        reverse: at.reverse,
+                    })
+                })
+                .collect()
+        })
+        .collect();
+    for (p, reference) in placed.iter_mut().zip(checks) {
+        p.reference = reference;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Three alleles of one gene: the reference sequence, one with a
+    /// changed base, and a short one that does not reach that base.
+    fn placed_on(strand: Strand) -> Vec<Placed> {
+        let reference = b"TTGACCAGTCTAGGCATCCGATTACGGAATCCGTAGCTTGACCATGGTACCA";
+        let window = Window {
+            coord: Coord {
+                gene: "G1".to_string(),
+                build: "B".to_string(),
+                contig: "c".to_string(),
+                start: 1005,
+                end: 1044,
+                strand,
+            },
+            start: 1000,
+            seq: reference.to_vec(),
+        };
+        let own = |seq: &[u8]| if strand == Strand::Reverse { revcomp(seq) } else { seq.to_vec() };
+        let full = &reference[5..45];
+        let mut changed = full.to_vec();
+        changed[10] = if changed[10] == b'A' { b'C' } else { b'A' };
+        let alleles = vec![
+            ("G1*01".to_string(), own(full)),
+            ("G1*02".to_string(), own(&changed)),
+            ("G1*03".to_string(), own(&full[20..])),
+        ];
+        let options = PlaceOptions {
+            min_identity: 0.9,
+            paralog_check: false,
+            scoring: Scoring::default(),
+        };
+        let mut placed = place_all(&alleles, &[window], &HashMap::new(), &options).unwrap();
+        placed.sort_by(|a, b| a.allele.cmp(&b.allele));
+        placed
+    }
+
+    #[test]
+    fn every_allele_is_judged_where_another_differs() {
+        for strand in [Strand::Forward, Strand::Reverse] {
+            let placed = placed_on(strand);
+            // The changed base is the 11th of the gene on the genome strand.
+            let (site, base) = (1015u64, b"TTGACCAGTCTAGGCATCCG"[15]);
+            assert_eq!(placed[1].variants.len(), 1);
+            assert_eq!(placed[1].variants[0].key.0, site);
+            assert!(placed[1].reference.is_empty(), "its own difference is not also a reference base");
+            let check = &placed[0].reference;
+            assert_eq!(check.len(), 1, "the reference-identical allele is judged at that position");
+            assert_eq!(check[0].key, variant::reference_base(site, base));
+            assert_eq!(check[0].kind, Kind::Ref);
+            assert_eq!(
+                check[0].allele_pos, placed[1].variants[0].allele_pos,
+                "same base, same place in the allele"
+            );
+            assert!(
+                placed[2].reference.is_empty(),
+                "an allele that does not reach the position is not judged there"
+            );
+        }
+    }
 
     #[test]
     fn aliases_reach_candidates_and_whole_genes() {

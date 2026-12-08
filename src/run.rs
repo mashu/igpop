@@ -308,18 +308,29 @@ impl<'a> Session<'a> {
         let results: Vec<AlleleResult> = results.into_iter().map(|(_, r)| r).collect();
 
         // Step 4: tables and report.
-        let variant_rows: Vec<tables::VariantRow> = results
-            .iter()
-            .zip(&stage_of)
-            .flat_map(|(allele, n)| {
-                let ev = &loaded[*n].ev;
-                allele
-                    .variants
-                    .iter()
-                    .zip(&allele.placed.variants)
-                    .map(move |(v, called)| tables::VariantRow { ev, allele, called, v })
-            })
-            .collect();
+        let rows = |reference: bool| -> Vec<tables::VariantRow> {
+            results
+                .iter()
+                .zip(&stage_of)
+                .flat_map(|(allele, n)| {
+                    let ev = &loaded[*n].ev;
+                    let (judged, called) = match reference {
+                        true => (&allele.reference, &allele.placed.reference),
+                        false => (&allele.variants, &allele.placed.variants),
+                    };
+                    judged
+                        .iter()
+                        .zip(called)
+                        .map(move |(v, called)| tables::VariantRow { ev, allele, called, v })
+                })
+                .collect()
+        };
+        let variant_rows = rows(false);
+        // Every judged base, allele by allele: its differences, then the
+        // reference bases at the other variable positions of its gene.
+        let mut position_rows = rows(false);
+        position_rows.extend(rows(true));
+        position_rows.sort_by(|a, b| (&a.allele.placed.allele, a.called.allele_pos).cmp(&(&b.allele.placed.allele, b.called.allele_pos)));
         let placements: Vec<tables::PlacedRow> = results
             .iter()
             .map(|r| tables::PlacedRow {
@@ -346,13 +357,13 @@ impl<'a> Session<'a> {
             requests,
             bytes,
         };
-        // The population data behind the verdicts: each difference once,
+        // The population data behind the verdicts: each judged base once,
         // however many alleles carry it.
         let mut listed: HashSet<(usize, &crate::variant::Lookup)> = HashSet::new();
         let sites: Vec<tables::Site> = results
             .iter()
             .zip(&stage_of)
-            .flat_map(|(allele, n)| allele.variants.iter().map(move |v| (*n, allele.build, v)))
+            .flat_map(|(allele, n)| allele.judged().map(move |v| (*n, allele.build, v)))
             .filter(|(n, _, v)| listed.insert((*n, &v.lookup)))
             .map(|(n, build, v)| tables::Site {
                 build,
@@ -370,6 +381,7 @@ impl<'a> Session<'a> {
             ("final.tsv", alleles_table.render(results.iter().filter(|r| r.verdict.passes()))),
             ("alleles.tsv", alleles_table.render(&results)),
             ("variants.tsv", tables::variants_table().render(&variant_rows)),
+            ("positions.tsv", tables::positions_table().render(&position_rows)),
             ("populations.tsv", tables::populations_table().render(&population_rows)),
             ("site_quality.tsv", tables::quality_table().render(&quality_rows)),
             ("datasets.tsv", tables::datasets_table().render(&dataset_rows)),

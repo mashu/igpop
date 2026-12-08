@@ -19,12 +19,12 @@ const SCORE_FILTERS = ['low_score', 'intermediate_score', 'not_scored'];
  *  moved back. */
 export function rememberVerdicts(files) {
   state.limit = RUN_LIMIT;
-  state.runFiles = { 'alleles.tsv': files['alleles.tsv'], 'variants.tsv': files['variants.tsv'], 'final.tsv': files['final.tsv'] };
-  for (const a of state.alleles) a.run = { verdict: a.verdict, supported_by: a.supported_by, filters: a.filters, reason: a.reason };
-  for (const rows of state.variants.values()) for (const v of rows) v.run = { verdict: v.verdict, filters: v.filters };
+  state.runFiles = { 'alleles.tsv': files['alleles.tsv'], 'variants.tsv': files['variants.tsv'], 'positions.tsv': files['positions.tsv'], 'final.tsv': files['final.tsv'] };
+  for (const a of state.alleles) a.run = { verdict: a.verdict, supported_by: a.supported_by, filters: a.filters, reason: a.reason, reference_unsupported: a.reference_unsupported, reference_unsupported_str: a.reference_unsupported_str };
+  for (const rows of [...state.variants.values(), ...state.reference.values()]) for (const v of rows) v.run = { verdict: v.verdict, filters: v.filters };
 }
 
-/** The verdict of one difference by frequency, as the program decides it. */
+/** The verdict of one judged base by frequency, as the program decides it. */
 function variantVerdict(v, limit) {
   if (v.class === 'common') return 'supported';
   if (v.class === 'not_assessed') return 'not_assessed';
@@ -32,7 +32,7 @@ function variantVerdict(v, limit) {
   return v.class === 'absent' ? 'needs_confirmation' : 'inconclusive';
 }
 
-/** Judge every difference and allele again with another limit for
+/** Judge every base and allele again with another limit for
  *  "supported". Scores, haplotype checks and everything measured stay as
  *  they are; only the reading changes. */
 function applyLimit(limit) {
@@ -40,7 +40,10 @@ function applyLimit(limit) {
   const rerun = limit === RUN_LIMIT;
   for (const a of state.alleles) {
     const variants = state.variants.get(a.allele_name) || [];
-    for (const v of variants) {
+    // The reference bases the allele has where another allele of its
+    // gene differs are judged like its differences.
+    const reference = state.reference.get(a.allele_name) || [];
+    for (const v of [...variants, ...reference]) {
       v.verdict = rerun ? v.run.verdict : variantVerdict(v, limit);
       if (rerun || v.verdict === v.run.verdict) v.filters = v.run.filters;
       else if (v.verdict === 'supported') v.filters = '.';
@@ -50,19 +53,29 @@ function applyLimit(limit) {
         v.filters = [...shown, given(v.score) ? (Number(v.score) <= CONFIRM ? 'low_score' : 'intermediate_score') : 'not_scored'].join(',');
       }
     }
-    if (rerun || ['not_placed', 'matches_reference'].includes(a.run.verdict)) { Object.assign(a, a.run); continue; }
-    const verdicts = variants.map((v) => v.verdict);
-    const byFrequency = ['needs_confirmation', 'inconclusive', 'not_assessed'].find((x) => verdicts.includes(x)) || 'supported';
+    if (rerun || a.run.verdict === 'not_placed') { Object.assign(a, a.run); continue; }
+    // A reference base that could not be looked up is not held against
+    // the allele; one that was looked up and lacks support is.
+    const held = [...variants, ...reference.filter((v) => ['needs_confirmation', 'inconclusive'].includes(v.verdict))];
+    const weak = held.slice(variants.length);
+    Object.assign(a, { reference_unsupported: String(weak.length), reference_unsupported_str: weak.map((v) => `${v.rsid}(=${v.reference_bases}:${v.aln_pos},${v.genome_pos})`).join(';') || '.' });
+    const verdicts = held.map((v) => v.verdict);
+    const byFrequency = ['needs_confirmation', 'inconclusive'].find((x) => verdicts.includes(x))
+      || (!variants.length ? 'matches_reference' : verdicts.includes('not_assessed') ? 'not_assessed' : 'supported');
+    if (byFrequency === 'matches_reference') { Object.assign(a, a.run.verdict === 'matches_reference' ? a.run : { verdict: 'matches_reference', supported_by: '.', filters: '.', reason: 'no difference from the reference genome' }); continue; }
     // Known from the run: whether the haplotype check supports the allele,
     // and whether a complete lookup found its sequence on no chromosome.
     const haplotype = (a.run.supported_by || '').includes('haplotype');
     const absent = given(a.hap_exact) && Number(a.hap_exact) === 0;
     const words = { needs_confirmation: 'without population support', inconclusive: 'with weak population support', not_assessed: 'without population data' };
-    const weakest = variants.filter((v) => v.verdict === byFrequency);
+    const unknown = reference.filter((v) => v.verdict === 'not_assessed').length;
+    const named = (rows) => rows.map((v) => (given(v.rsid) ? v.rsid : `${v.contig}:${v.genome_pos}`)).join(';');
+    const [own, copied] = [variants, reference].map((rows) => rows.filter((v) => v.verdict === byFrequency));
     const frequencyReason = byFrequency === 'supported'
-      ? `all variants (${variants.length}) have population support`
-      : `${weakest.length} of ${variants.length} variant(s) ${words[byFrequency]}: ${weakest.map((v) => (given(v.rsid) ? v.rsid : `${v.contig}:${v.genome_pos}`)).join(';')}`;
-    const counted = FILTER_ORDER.map((f) => [f, variants.filter((v) => given(v.filters) && v.filters.split(',').includes(f)).length]).filter(([, k]) => k > 0);
+      ? `all variants (${variants.length}) have population support${reference.length ? `; the reference base at ${unknown ? `${reference.length - unknown} of ${reference.length}` : `the ${reference.length}`} other variable position(s) of the gene has population support${unknown ? `, ${unknown} without population data` : ''}` : ''}`
+      : [own.length ? `${own.length} of ${variants.length} variant(s) ${words[byFrequency]}: ${named(own)}` : '',
+        copied.length ? `the reference base at ${copied.length} of ${reference.length} ${variants.length ? 'other ' : ''}variable position(s) of the gene ${words[byFrequency]}: ${named(copied)}` : ''].filter(Boolean).join('; ');
+    const counted = FILTER_ORDER.map((f) => [f, held.filter((v) => given(v.filters) && v.filters.split(',').includes(f)).length]).filter(([, k]) => k > 0);
     if (byFrequency === 'supported' && absent) {
       Object.assign(a, { verdict: 'inconclusive', supported_by: '.', filters: 'sequence_not_in_panel', reason: `every variant has population support, but none of the ${given(a.hap_total) ? a.hap_total : ''} phased chromosomes has this exact sequence` });
     } else if (byFrequency !== 'supported' && haplotype) {
@@ -83,6 +96,9 @@ function applyLimit(limit) {
     state.files['alleles.tsv'] = table(state.runFiles['alleles.tsv'], state.alleles);
     state.files['final.tsv'] = table(state.runFiles['final.tsv'] || state.runFiles['alleles.tsv'], state.alleles.filter((a) => ['supported', 'matches_reference'].includes(a.verdict)));
     state.files['variants.tsv'] = table(state.runFiles['variants.tsv'], state.alleles.flatMap((a) => state.variants.get(a.allele_name) || []));
+    // The bases of an allele in the order of the table: along the allele.
+    const judged = (a) => [...(state.variants.get(a.allele_name) || []).map((v) => ({ ...v, carries: 'difference', allele_bases: v.query_variant })), ...(state.reference.get(a.allele_name) || [])];
+    if (state.runFiles['positions.tsv']) state.files['positions.tsv'] = table(state.runFiles['positions.tsv'], state.alleles.flatMap((a) => judged(a).sort((x, y) => Number(x.aln_pos) - Number(y.aln_pos))));
   }
 }
 
@@ -129,7 +145,7 @@ export function renderLimit() {
         : null,
     fact(`${supported} of ${judged}`, `alleles supported${change}`, [
       `${judged} of the ${state.alleles.length} alleles differ from the reference genome and could be placed on a gene; the others are identical to the reference or were not placed.`,
-      `${supported} of them are supported with this limit: every difference passes by frequency, or the whole sequence was found on phased chromosomes.`]),
+      `${supported} of them are supported with this limit: every base they are judged by passes by frequency, or the whole sequence was found on phased chromosomes.`]),
     el('p', { text: `${reading}${state.limit === RUN_LIMIT ? '' : ` Verdicts, counts and the tables under Files follow this limit; the report describes the run at ${RUN_LIMIT}.`}` }));
 }
 

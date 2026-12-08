@@ -4,7 +4,7 @@ import { $ } from './dom.js?v=BUILD';
 
 // What the page holds: the tables of the run on display and the choices
 // made about them.
-export const state = { limit: 10, prefix: 'igpop', marker: '_S', build: '', files: {}, alleles: [], variants: new Map(), alignments: new Map(), verdict: '', doubt: new Set() };
+export const state = { limit: 10, prefix: 'igpop', marker: '_S', build: '', files: {}, alleles: [], variants: new Map(), alignments: new Map(), genes: new Map(), reference: new Map(), verdict: '', doubt: new Set() };
 
 export function show(section) {
   for (const id of ['start', 'check', 'progress', 'error', 'results']) $(id).hidden = id !== section;

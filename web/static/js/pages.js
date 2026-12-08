@@ -103,6 +103,15 @@ export function renderMethod() {
         el('td', { class: 'num', text: support > 0 ? `${scoreText(model.interval(support)[0])} to ${scoreText(model.interval(support)[1])}` : '' }),
         el('td', { class: 'num', text: pct(model.chance(support)) })))))),
     el('p', { class: 'muted' }, 'By frequency, a difference is ', badge('supported'), ` from a score of ${state.limit} or when it is shown to reach 1% in a population, `, badge('needs_confirmation'), ' up to 0.1, and ', badge('inconclusive'), ' in between. The two limits are conventions for strong evidence, not measured.'));
+  const differences = [...state.variants.values()].reduce((sum, rows) => sum + rows.length, 0);
+  const kept = [...state.reference.values()].flat();
+  if (kept.length) {
+    const weak = kept.filter((row) => ['inconclusive', 'needs_confirmation'].includes(row.verdict)).length;
+    view.append(
+      el('h3', { text: 'Which bases of an allele are judged' }),
+      el('p', { text: 'The alleles of a gene are judged together. Every position where any of them differs from the reference genome by a single base is a variable position of the gene, and every allele is judged at each of them. Where the allele differs, its own base is looked up in the population data. Where it has the reference base, that base is looked up in the same way, from the chromosomes that carry it, and scored on the same curve. An allele takes the verdict of its weakest base.' }),
+      el('p', { text: `In this run: ${differences.toLocaleString('en')} differences and ${kept.length.toLocaleString('en')} reference bases at positions where another allele of the gene differs. ${weak ? `${weak} of these reference bases lack support, which counts against their alleles` : 'Every reference base that could be looked up is supported'}. The line under the name of each gene in the list of alleles opens its positions.` }));
+  }
   const hapText = state.files['haplotype_calibration.tsv'];
   if (hapText) {
     const hapRows = parseTSV(hapText).filter((r) => ['1', '2', '3', '5', '10', '20', '50'].includes(r.chromosomes));

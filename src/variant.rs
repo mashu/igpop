@@ -13,6 +13,28 @@ pub type Key = (u64, Vec<u8>, Vec<u8>);
 /// A variant on a contig.
 pub type Lookup = (String, Key);
 
+/// The reference base itself at one position, written as a key whose two
+/// bases are equal. An allele that agrees with the reference at a position
+/// where another allele of its gene differs is judged by this base, with
+/// the same evidence and rules as a difference.
+pub fn reference_base(pos: u64, base: u8) -> Key {
+    (pos, vec![base], vec![base])
+}
+
+/// True for a key made by `reference_base`.
+pub fn is_reference(key: &Key) -> bool {
+    key.1 == key.2
+}
+
+/// The reference positions whose base a variant replaces or removes. The
+/// first base of an insertion or deletion is kept, so it is not counted.
+pub fn changed(key: &Key) -> impl Iterator<Item = u64> + '_ {
+    let (pos, reference, alternate) = key;
+    (0..reference.len())
+        .filter(move |i| alternate.get(*i) != reference.get(*i))
+        .map(move |i| pos + i as u64)
+}
+
 /// The key of one ALT allele of a VCF record: bases shared by REF and ALT
 /// are trimmed, the end first, then the start, keeping one. Records with
 /// several ALT alleles are split this way, so that the same change has the
@@ -47,6 +69,9 @@ pub enum Kind {
     Snv,
     Ins,
     Del,
+    /// The reference base at a position where another allele of the gene
+    /// differs: no difference, but a base that is judged.
+    Ref,
 }
 
 impl Kind {
@@ -55,7 +80,18 @@ impl Kind {
             Kind::Snv => "SNV",
             Kind::Ins => "INS",
             Kind::Del => "DEL",
+            Kind::Ref => "REF",
         }
+    }
+
+    /// The reference base, not a difference.
+    pub fn is_reference(self) -> bool {
+        self == Kind::Ref
+    }
+
+    /// One base at one position: the kind of change the score is made for.
+    pub fn single_base(self) -> bool {
+        matches!(self, Kind::Snv | Kind::Ref)
     }
 }
 
@@ -169,6 +205,19 @@ mod tests {
         assert_eq!(trim(100, b"GAC", b"G"), (100, b"GAC".to_vec(), b"G".to_vec()));
         assert_eq!(trim(100, b"GAC", b"GAT"), (102, b"C".to_vec(), b"T".to_vec()));
         assert_eq!(trim(100, b"CAA", b"CA"), (100, b"CA".to_vec(), b"C".to_vec()));
+    }
+
+    #[test]
+    fn changed_positions() {
+        let at = |pos, r: &[u8], a: &[u8]| changed(&(pos, r.to_vec(), a.to_vec())).collect::<Vec<u64>>();
+        assert_eq!(at(100, b"A", b"G"), [100]);
+        // A deletion keeps its first base and removes the others.
+        assert_eq!(at(100, b"GAC", b"G"), [101, 102]);
+        // An insertion changes no reference base.
+        assert!(at(100, b"G", b"GAC").is_empty());
+        assert_eq!(at(100, b"AC", b"GT"), [100, 101]);
+        assert!(is_reference(&reference_base(7, b'A')));
+        assert!(!is_reference(&(7, b"A".to_vec(), b"G".to_vec())));
     }
     use crate::align::{align, Scoring};
 

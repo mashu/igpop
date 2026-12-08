@@ -1,4 +1,6 @@
-//! One variant: its class, its score and its verdict.
+//! One base of an allele: its class, its score and its verdict. The base
+//! is a difference from the reference or, where another allele of the gene
+//! differs, the reference base itself; both are judged alike.
 
 use super::{variant_verdict, Class, Filter, Judge, Verdict};
 use crate::evidence::{self, Stratum};
@@ -17,7 +19,8 @@ fn rare_everywhere(strata: &[(Stratum, PopCount)], common: f64) -> bool {
 pub struct VariantResult {
     pub lookup: Lookup,
     pub rsid: String,
-    /// `rsid(REF>ALT:position in the allele,position in the genome)`.
+    /// `rsid(REF>ALT:position in the allele,position in the genome)`; for
+    /// a reference base, `rsid(=REF:...)`.
     pub id: String,
     /// Sources in which the allele was observed.
     pub observed: Vec<&'static str>,
@@ -47,16 +50,34 @@ pub struct VariantResult {
     pub site_qc: Vec<(&'static str, Vec<String>)>,
 }
 
+impl VariantResult {
+    /// What the datasets say against the position, as
+    /// `dataset:criterion,...;dataset:...`, or `.`.
+    pub fn site_quality(&self) -> String {
+        if self.site_qc.is_empty() {
+            return ".".to_string();
+        }
+        self.site_qc
+            .iter()
+            .map(|(dataset, failed)| format!("{dataset}:{}", failed.join(",")))
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+}
+
 pub fn assess_variant(judge: &Judge, placed: &Placed, called: &Called) -> VariantResult {
     let (ev, model, limits) = (judge.ev, judge.model, judge.limits);
     let lookup = placed.lookup(called);
-    let rsid = ev.dbsnp.rsids.get(&lookup).cloned().unwrap_or_else(|| ".".into());
+    let rsid = ev.rsid(&lookup);
     let (pos, reference, alternate) = (
         &called.key.0,
         String::from_utf8_lossy(&called.key.1),
         String::from_utf8_lossy(&called.key.2),
     );
-    let id = format!("{rsid}({reference}>{alternate}:{},{pos})", called.allele_pos);
+    let id = match called.kind {
+        Kind::Ref => format!("{rsid}(={reference}:{},{pos})", called.allele_pos),
+        _ => format!("{rsid}({reference}>{alternate}:{},{pos})", called.allele_pos),
+    };
     let strata = ev.strata(&lookup);
     let support = evidence::support(&strata);
     // The population with that lower bound.
@@ -101,7 +122,7 @@ pub fn assess_variant(judge: &Judge, placed: &Placed, called: &Called) -> Varian
     // cannot speak against it: below 1 it says nothing, and the variant
     // stays without a score.
     let scored = match &model.calibration {
-        Some(cal) if ev.reads(&lookup.0) && (called.kind == Kind::Snv || cal.score(support) > 1.0) => {
+        Some(cal) if ev.reads(&lookup.0) && (called.kind.single_base() || cal.score(support) > 1.0) => {
             Some((cal.score(support), cal.interval(support), cal.chance(support)))
         }
         _ => None,
@@ -142,7 +163,7 @@ pub fn assess_variant(judge: &Judge, placed: &Placed, called: &Called) -> Varian
         basis,
         class_p: corrected.map(|(p, _)| p),
         score,
-        score_borrowed: scored.is_some() && called.kind != Kind::Snv,
+        score_borrowed: scored.is_some() && !called.kind.single_base(),
         score_interval: scored.map(|(_, interval, _)| interval),
         chance: scored.map(|(_, _, chance)| chance),
         verdict,

@@ -15,7 +15,7 @@ use crate::locus::{Placed, Status, Window};
 use crate::population::dbsnp::Dbsnp;
 use crate::population::{Ancestry, Dataset, Record};
 use crate::stats::PopCount;
-use crate::variant::Lookup;
+use crate::variant::{self, Lookup};
 use crate::{io, note, tabix};
 use anyhow::Result;
 use std::collections::HashMap;
@@ -130,6 +130,8 @@ pub fn downloads(sources: &Sources, windows: &[Window], placed: &[Placed]) -> Ve
 pub struct Counted {
     pub dataset: Dataset,
     pub sites: HashMap<Lookup, Record>,
+    /// Per reference position, the records that replace or remove its base.
+    changing: HashMap<(String, u64), Vec<Lookup>>,
     /// Per group, the chromosomes of a fully called site: the largest
     /// number examined at any record of the regions read.
     pub full: Vec<u32>,
@@ -145,6 +147,16 @@ impl Counted {
                 sites.insert((contig.clone(), key), record);
             }
         }
+        Ok(Counted::new(dataset, sites))
+    }
+
+    pub fn new(dataset: Dataset, sites: HashMap<Lookup, Record>) -> Self {
+        let mut changing: HashMap<(String, u64), Vec<Lookup>> = HashMap::new();
+        for lookup in sites.keys() {
+            for pos in variant::changed(&lookup.1) {
+                changing.entry((lookup.0.clone(), pos)).or_default().push(lookup.clone());
+            }
+        }
         let mut full = vec![0; dataset.groups.len()];
         let mut full_all = 0;
         for record in sites.values() {
@@ -153,21 +165,59 @@ impl Counted {
                 *most = (*most).max(count.an);
             }
         }
-        Ok(Counted {
+        Counted {
             dataset,
             sites,
+            changing,
             full,
             full_all,
-        })
+        }
     }
 
-    /// The site criteria the record of this variant fails.
+    /// The records that replace or remove the reference base at a position.
+    fn changes<'a>(&'a self, contig: &str, pos: u64) -> impl Iterator<Item = (&'a Lookup, &'a Record)> + 'a {
+        self.changing
+            .get(&(contig.to_string(), pos))
+            .into_iter()
+            .flatten()
+            .map(|lookup| (lookup, &self.sites[lookup]))
+    }
+
+    /// Per group, the chromosomes that carry the reference base at a
+    /// position: all that were examined there, less those that carry a
+    /// variant of it. `None` if the dataset has no record at the position.
+    fn reference(&self, contig: &str, pos: u64) -> Option<Vec<PopCount>> {
+        let mut records = self.changes(contig, pos).map(|(_, record)| record).peekable();
+        records.peek()?;
+        let mut out = vec![(0u32, 0u32); self.dataset.groups.len()];
+        for record in records {
+            for ((other, examined), count) in out.iter_mut().zip(&record.counts) {
+                *other += count.ac;
+                *examined = (*examined).max(count.an);
+            }
+        }
+        Some(
+            out.into_iter()
+                .map(|(other, an)| PopCount::new(an.saturating_sub(other), an))
+                .collect(),
+        )
+    }
+
+    /// The site criteria the record of this variant fails; for a reference
+    /// base, those of the records that vary it.
     pub fn failures(&self, lookup: &Lookup) -> Vec<String> {
-        self.sites.get(lookup).map_or(Vec::new(), |record| {
+        let of = |record: &Record| {
             record
                 .quality
                 .failures(record.all().an, self.dataset.complete.then_some(self.full_all))
-        })
+        };
+        if !variant::is_reference(&lookup.1) {
+            return self.sites.get(lookup).map_or(Vec::new(), of);
+        }
+        let mut failed: Vec<String> = self.changes(&lookup.0, lookup.1 .0).flat_map(|(_, record)| of(record)).collect();
+        failed.sort();
+        failed.dedup();
+        failed
     }
 }
 
@@ -269,26 +319,52 @@ impl Evidence {
     /// the groups of a dataset that examines everyone everywhere and has
     /// no record, with a count of zero (the variant was looked for and not
     /// seen); and the studies dbSNP relays a frequency from.
+    ///
+    /// For a reference base the same strata count the chromosomes that
+    /// carry it: where a dataset has records that vary the position, all
+    /// chromosomes examined there less those with a variant; where a
+    /// dataset that examines everyone everywhere has none, all of them.
     pub fn strata(&self, lookup: &Lookup) -> Vec<(Stratum, PopCount)> {
+        let (contig, key) = lookup;
+        let reference = variant::is_reference(key);
+        let read = self.reads(contig);
         let mut out = Vec::new();
-        let read = self.reads(&lookup.0);
         for (dataset, counted) in self.datasets.iter().enumerate() {
-            let stratum = |group| Stratum::Counted { dataset, group };
-            match counted.sites.get(lookup) {
-                Some(record) => out.extend(record.counts.iter().enumerate().map(|(group, count)| (stratum(group), *count))),
-                None if read && counted.dataset.complete => out.extend(
-                    counted
-                        .full
-                        .iter()
-                        .enumerate()
-                        .map(|(group, an)| (stratum(group), PopCount::new(0, *an))),
-                ),
-                None => {}
-            }
+            let recorded = match reference {
+                true => counted.reference(contig, key.0),
+                false => counted.sites.get(lookup).map(|record| record.counts.clone()),
+            };
+            // Without a record, everybody has the reference base.
+            let unrecorded = |an: &u32| PopCount::new(if reference { *an } else { 0 }, *an);
+            let counts = match recorded {
+                Some(counts) => counts,
+                None if read && counted.dataset.complete => counted.full.iter().map(unrecorded).collect(),
+                None => Vec::new(),
+            };
+            out.extend(
+                counts
+                    .into_iter()
+                    .enumerate()
+                    .map(|(group, count)| (Stratum::Counted { dataset, group }, count)),
+            );
         }
-        out.extend(self.dbsnp.counts(lookup).map(|(study, count)| (Stratum::Relayed(study), count)));
+        let relayed: Box<dyn Iterator<Item = (usize, PopCount)>> = match reference {
+            true => Box::new(self.dbsnp.reference_counts(contig, key.0)),
+            false => Box::new(self.dbsnp.counts(lookup)),
+        };
+        out.extend(relayed.map(|(study, count)| (Stratum::Relayed(study), count)));
         out.retain(|(_, count)| count.an > 0);
         out
+    }
+
+    /// The rsID of a variant; for a reference base, that of a single-base
+    /// variant at its position.
+    pub fn rsid(&self, lookup: &Lookup) -> String {
+        let found = match variant::is_reference(&lookup.1) {
+            true => self.dbsnp.rsid_at(&lookup.0, lookup.1 .0),
+            false => self.dbsnp.rsids.get(lookup).map(String::as_str),
+        };
+        found.unwrap_or(".").to_string()
     }
 
     /// The number of strata the run can test a variant in: every group
@@ -341,6 +417,17 @@ impl Evidence {
     /// A record whose count is zero after a dataset's own genotype
     /// filtering is not an observation.
     pub fn observed(&self, lookup: &Lookup) -> Vec<&'static str> {
+        if variant::is_reference(&lookup.1) {
+            // The reference base: every dataset with a chromosome that has it.
+            let mut out: Vec<&'static str> = Vec::new();
+            for (stratum, count) in self.strata(lookup) {
+                let name = self.describe(stratum).dataset;
+                if count.ac > 0 && !out.contains(&name) {
+                    out.push(name);
+                }
+            }
+            return out;
+        }
         let mut out: Vec<&'static str> = self
             .datasets
             .iter()
@@ -384,4 +471,71 @@ fn load_panel(spec: &str, pedigree: &str, regions: &[Region], cache: Cache) -> R
         panel.add_line(&contig, &line);
     }
     Ok(panel)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::catalogue;
+    use crate::population::Quality;
+    use crate::variant::reference_base;
+
+    /// One complete dataset with five groups of 1,000 chromosomes, read
+    /// for contig `c`, holding the given records as (key, copies per group).
+    pub(crate) fn evidence(records: &[(variant::Key, u32)]) -> Evidence {
+        let dataset = catalogue::build("GRCh38").unwrap().datasets.remove(0).1;
+        let groups = dataset.groups.len();
+        let sites = records
+            .iter()
+            .map(|(key, ac)| {
+                let record = Record {
+                    counts: vec![PopCount::new(*ac, 1000); groups],
+                    quality: Quality::default(),
+                };
+                (("c".to_string(), key.clone()), record)
+            })
+            .collect();
+        Evidence {
+            sources: Sources {
+                datasets: vec![dataset.clone()],
+                dbsnp: None,
+                dbsnp_exclude: Vec::new(),
+                phased: None,
+                pedigree: String::new(),
+                common: 0.01,
+            },
+            regions: vec![("c".to_string(), 1, 10_000)],
+            datasets: vec![Counted::new(dataset, sites)],
+            dbsnp: Dbsnp::default(),
+            panel: None,
+        }
+    }
+
+    #[test]
+    fn the_reference_base_is_what_the_variants_leave() {
+        let key = |pos, r: &[u8], a: &[u8]| (pos, r.to_vec(), a.to_vec());
+        // At 100: a base change in 300 of 1,000 chromosomes and a deletion
+        // that removes the base in 50 more. At 300 an insertion, which
+        // leaves the base as it is.
+        let ev = evidence(&[
+            (key(100, b"A", b"G"), 300),
+            (key(99, b"CA", b"C"), 50),
+            (key(300, b"T", b"TG"), 400),
+        ]);
+        let counts = |pos, base| -> Vec<(u32, u32)> {
+            ev.strata(&("c".to_string(), reference_base(pos, base)))
+                .iter()
+                .map(|(_, c)| (c.ac, c.an))
+                .collect()
+        };
+        assert!(counts(100, b'A').iter().all(|c| *c == (650, 1000)));
+        // No record changes the base: every chromosome examined has it.
+        assert!(counts(300, b'T').iter().all(|c| *c == (1000, 1000)));
+        assert!(counts(500, b'C').iter().all(|c| *c == (1000, 1000)));
+        assert_eq!(counts(100, b'A').len(), ev.strata_in_use());
+        // A variant without a record was looked for and not seen.
+        let absent = ev.strata(&("c".to_string(), key(500, b"C", b"T")));
+        assert!(absent.iter().all(|(_, c)| (c.ac, c.an) == (0, 1000)));
+        assert_eq!(ev.observed(&("c".to_string(), reference_base(100, b'A'))), ["1kGP_30x"]);
+    }
 }

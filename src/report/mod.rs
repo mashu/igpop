@@ -76,6 +76,10 @@ struct View<'a> {
     candidate_only: [u64; score::BINS],
     /// Alleles supported by frequency only, by haplotype only, by both.
     routes: [usize; 3],
+    /// Judged bases: differences from the reference, reference bases at
+    /// positions where another allele of the gene differs, and how many
+    /// of the latter lack support.
+    judged: [usize; 3],
     /// Haplotype calibration: the limit, the chromosomes it requires, and
     /// (chromosomes, share of arbitrary changes found that often).
     coincidence_limit: f64,
@@ -272,6 +276,11 @@ pub fn render(input: &Input) -> String {
         },
         routes: ["frequency", "haplotype", "frequency+haplotype"]
             .map(|route| input.results.iter().filter(|r| r.supported_by() == route).count()),
+        judged: [
+            input.results.iter().map(|r| r.variants.len()).sum(),
+            input.results.iter().map(|r| r.reference.len()).sum(),
+            input.results.iter().map(|r| r.reference_unsupported().len()).sum(),
+        ],
         coincidence_limit: input.limits.coincidence,
         required: input.haplotypes.required(input.limits.coincidence),
         coincidence: match &input.haplotypes.coincidence {

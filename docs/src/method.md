@@ -1,10 +1,16 @@
 # Method
 
-igpop answers one question about a germline allele: **do the differences
-between this allele and the reference genome exist in people?** It does not
-discover alleles and it does not read sequencing reads. It takes an allele
-that somebody inferred, places it on the gene the user names, and looks up
-each difference in population data that were produced independently.
+igpop answers one question about a germline allele: **do the bases of this
+allele exist in people, at the positions where the alleles of its gene
+vary?** It does not discover alleles and it does not read sequencing reads.
+It takes the alleles that somebody inferred, places each on the gene the
+user names, and looks up their bases in population data that were produced
+independently.
+
+The alleles of a gene are judged together. Every position where one of them
+differs from the reference genome is a position where the gene varies, and
+every allele of the gene is judged there: by its own base where it differs,
+and by the reference base where it does not.
 
 This page says what happens, in order, which statistical method is used at
 each step and why, and how the method relates to existing ones. The pages
@@ -17,13 +23,13 @@ steps.
 | | Step | Result |
 |---|---|---|
 | 1 | Place each allele on its gene | an alignment to the reference, or a reason why not |
-| 2 | List the differences | one `(position, reference bases, allele bases)` per difference |
-| 3 | Read the population data of those genes | per difference and per group of people: copies seen, chromosomes examined |
+| 2 | List the bases to judge | per allele: its differences from the reference, and the reference base it has wherever another allele of its gene differs |
+| 3 | Read the population data of those genes | per judged base and per group of people: copies seen, chromosomes examined |
 | 4 | Turn counts into confidence bounds | per group: the lowest and highest frequency the counts are compatible with |
-| 5 | Summarise in one number | the **support** of the difference |
+| 5 | Summarise in one number | the **support** of the base |
 | 6 | Compare with real and with arbitrary changes | the **score** |
 | 7 | Test for "common" | the **class**: `common`, `uncommon`, `absent`, `not_assessed` |
-| 8 | Decide per difference | `supported`, `inconclusive`, `needs_confirmation`, `not_assessed` |
+| 8 | Decide per judged base | `supported`, `inconclusive`, `needs_confirmation`, `not_assessed` |
 | 9 | Look for the whole sequence on phased chromosomes | the **haplotype check** |
 | 10 | Decide per allele | the verdict of the allele and its reason |
 
@@ -83,6 +89,44 @@ one to every change anybody submitted.
 
 Reference positions the allele does not cover are unknown. igpop does not
 assume the reference base there.
+
+### Every allele is judged at every variable position of its gene
+
+Suppose a gene has five alleles in the input, and each differs from the
+reference at one position of its own. The gene then has five variable
+positions, and each of the five alleles is judged at all five: at one by
+its own difference, at the other four by the reference base it has there.
+
+The reason is that an allele makes a claim at each of these positions.
+Where it differs, the claim is "people carry this other base". Where
+another allele of the gene differs and this one does not, the claim is
+"people carry the reference base here". Both claims can be looked up in the
+same data, and igpop looks up both. The second claim is nearly always true,
+because the reference base is usually the frequent one. It fails where the
+reference genome itself has a rare base: there the alleles that keep the
+reference base are the ones that need support, and this check finds them.
+
+In detail:
+
+- The variable positions of a gene are the positions where at least one of
+  its alleles in the input differs from the reference by a **single base**.
+  Insertions and deletions are judged in the allele that has them and do
+  not make a position variable for the others.
+- An allele is judged at a variable position only if it covers the
+  position and has exactly the reference base there. Where it has a
+  difference of its own, that difference is judged. Where it does not reach
+  the position, or the base lies inside one of its own deletions, nothing
+  is assumed.
+- A reference base goes through the same steps as a difference, 3 to 8
+  below: counts per group of people, confidence bounds, support, score,
+  class and verdict. Nothing is special-cased except how its copies are
+  counted ([step 3](#counting-the-reference-base)).
+- The set of positions depends on the alleles given. A set with more
+  alleles of a gene has more variable positions, and each allele is judged
+  at more of them.
+
+`positions.tsv` lists every judged base, and the web app shows them per
+gene as a grid of alleles and positions.
 
 ## 3. Reading the population data
 
@@ -152,6 +196,19 @@ Which strata a run used, how large each is and why any was left out is
 written to `datasets.tsv`. In the IGHV example a difference on GRCh38 can
 be looked up in 52 strata: 35 groups of the six datasets with counts and 17
 studies relayed by dbSNP.
+
+### Counting the reference base
+
+The population files record the bases that differ from the reference, not
+the reference base. Its copies in a group of people are therefore the
+chromosomes examined at the position minus the copies of every record that
+replaces or removes that base there: other single bases, and deletions that
+span it. An insertion next to the base leaves it in place and takes nothing
+away. In a dataset that examines every position, a position without any
+record has the reference base on every chromosome examined. A study relayed
+by dbSNP gives the frequency of the reference base directly, and the copies
+are worked out from it and the estimated size of the study, as for a
+difference.
 
 ## 4. From counts to confidence bounds
 
@@ -310,7 +367,9 @@ of the run says. With the default limits it rarely decides by itself. In
 the IGHV example all 319 differences classed `common` also score 2 or
 more, and a further 99 are supported by their score alone.
 
-## 8. The verdict of a difference
+## 8. The verdict of a judged base
+
+The same table decides a difference and a reference base.
 
 | Class | Score | Verdict |
 |---|---|---|
@@ -356,15 +415,21 @@ variants are found that often. See [The haplotype check](haplotypes.md).
 
 ## 10. The verdict of an allele
 
-1. An allele identical to the reference over its length:
-   `matches_reference`.
-2. By frequency, **an allele is as good as its weakest difference**: its
-   verdict is the lowest verdict among its differences. One doubtful base
-   makes the allele doubtful, however many others are sound.
-3. **An allele established as a haplotype is `supported`** whatever its
-   single differences say. Its whole sequence was found in people, which
+1. By frequency, **an allele is as good as its weakest base**: its verdict
+   is the lowest verdict among the bases it is judged by. These are its
+   differences from the reference and the reference bases it has at the
+   other variable positions of its gene. One doubtful base makes the
+   allele doubtful, however many others are sound.
+2. A reference base for which no population data could be read is not
+   held against an allele: only a base that was looked for can lack
+   support. A difference without population data makes the allele
+   `not_assessed`, as before.
+3. An allele identical to the reference over its length, with no
+   unsupported reference base: `matches_reference`.
+4. **An allele established as a haplotype is `supported`** whatever its
+   single bases say. Its whole sequence was found in people, which
    is stronger than any statement about its parts.
-4. **An allele whose differences all pass, but whose sequence a complete
+5. **An allele whose bases all pass, but whose sequence a complete
    lookup finds on no phased chromosome, is `inconclusive`**
    (`sequence_not_in_panel`): each difference exists, the combination was
    not seen.
@@ -408,9 +473,10 @@ deserves a second look, above all when it has no haplotype support. See
 igpop does not replicate one existing method. Its parts are established;
 their combination, applied to judging an inferred allele, is new.
 
-- **IgSNPer**, its predecessor, looked up each difference in dbSNP and
+- **IgSNPer**, its predecessor, judged every allele at every position
+  where an allele of its gene varies, looked each base up in dbSNP and
   counted the uncommon ones, with one frequency per study and a fixed
-  cut-off. igpop keeps the idea and replaces the count by evidence per
+  cut-off. igpop keeps both ideas and replaces the count by evidence per
   population, with sample size taken into account.
 - **gnomAD's filtering allele frequency** is the model for the support:
   the highest frequency a population credibly shows.
