@@ -1,12 +1,12 @@
-// The tabs beside the allele list: data used, score and checks, report,
-// files.
+// The tabs beside the allele list: data used, score and checks, files.
 
+import { selectionFiles } from './choice.js?v=BUILD';
 import { $, el, plural } from './dom.js?v=BUILD';
 import { datasetsOf, populations } from './populations.js?v=BUILD';
 import { comparisonChart, scoreModel } from './score.js?v=BUILD';
 import { isCandidate, state } from './state.js?v=BUILD';
 import { given, number, parseTSV } from './tsv.js?v=BUILD';
-import { FILE_NOTES, OUTPUTS, badge, pct, percent, scoreText } from './words.js?v=BUILD';
+import { FILE_NOTES, OUTPUTS, SELECTION_NOTES, badge, pct, percent, scoreText } from './words.js?v=BUILD';
 
 /** What each data source contributed to this run, from the result tables:
  *  how many of the differences it has seen and for how many it settled
@@ -139,60 +139,21 @@ function shareCell(fraction, count, kind) {
   return el('td', {}, el('span', { class: `bar-fill ${kind}`, style: `--share:${100 * share}%` }), el('span', { class: 'num', text }));
 }
 
-export function inline(text) {
-  const out = document.createDocumentFragment();
-  for (const piece of text.split(/(`[^`]+`|\*\*[^*]+\*\*)/)) {
-    if (piece.startsWith('`')) out.append(el('code', { text: piece.slice(1, -1) }));
-    else if (piece.startsWith('**')) out.append(el('b', { text: piece.slice(2, -2) }));
-    else if (piece) out.append(piece);
-  }
-  return out;
-}
-
-export function renderReport() {
-  const view = $('view-report');
-  view.replaceChildren();
-  const text = state.files['report.md'];
-  if (!text) {
-    view.append(el('p', { class: 'muted', text: 'No report in these results.' }));
-    return;
-  }
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const heading = line.match(/^(#{1,3}) (.*)$/);
-    if (heading) {
-      view.append(el(`h${heading[1].length + 2}`, {}, inline(heading[2])));
-    } else if (line.startsWith('|')) {
-      const table = [];
-      for (; i < lines.length && lines[i].startsWith('|'); i += 1) table.push(lines[i].slice(1, -1).split('|').map((c) => c.trim()));
-      i -= 1;
-      const [head, , ...body] = table;
-      view.append(el('div', { class: 'scroll' }, el('table', {},
-        el('thead', {}, el('tr', {}, head.map((c) => el('th', { scope: 'col' }, inline(c))))),
-        el('tbody', {}, body.map((row) => el('tr', {}, row.map((c) => el('td', {}, inline(c)))))))));
-    } else if (line.startsWith('- ')) {
-      const items = [];
-      for (; i < lines.length && lines[i].startsWith('- '); i += 1) items.push(lines[i].slice(2));
-      i -= 1;
-      view.append(el('ul', {}, items.map((item) => el('li', {}, inline(item)))));
-    } else if (line.trim()) {
-      view.append(el('p', {}, inline(line)));
-    }
-  }
+/** One file to download, as an entry of a list. */
+function fileEntry(name, content, about) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+  return el('li', {}, el('a', { href: url, download: `${state.prefix}.${name}`, class: 'file' },
+    el('b', { text: `${state.prefix}.${name}` }), el('span', { text: about }), el('small', { text: `${Math.max(1, Math.round(content.length / 1024))} kB` })));
 }
 
 export function renderFiles() {
   const view = $('view-files');
-  view.replaceChildren(el('p', { text: 'The same files the command-line program writes. Tables are tab-separated and open in Excel, R or Python.' }));
-  const list = el('ul', { class: 'files' });
-  for (const name of OUTPUTS) {
-    const content = state.files[name];
-    if (content == null) continue;
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
-    list.append(el('li', {},
-      el('a', { href: url, download: `${state.prefix}.${name}`, class: 'file' }, el('b', { text: `${state.prefix}.${name}` }), el('span', { text: FILE_NOTES[name] }), el('small', { text: `${Math.max(1, Math.round(content.length / 1024))} kB` }))));
-  }
-  view.append(list);
+  const selection = selectionFiles();
+  view.replaceChildren(
+    el('h3', { text: 'Your final table' }),
+    el('p', { class: 'muted', text: 'The alleles you included, and the ones you left out. They follow the ticks in the list of alleles.' }),
+    el('ul', { class: 'files' }, Object.entries(selection).map(([name, content]) => fileEntry(name, content, SELECTION_NOTES[name]))),
+    el('h3', { text: 'The files of the run' }),
+    el('p', { class: 'muted', text: 'The same files the command-line program writes. Tables are tab-separated and open in Excel, R or Python.' }),
+    el('ul', { class: 'files' }, OUTPUTS.filter((name) => state.files[name] != null).map((name) => fileEntry(name, state.files[name], FILE_NOTES[name]))));
 }
-

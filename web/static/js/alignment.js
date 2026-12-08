@@ -175,17 +175,28 @@ export function alignmentPanel(block, alleleName, opened = new Map()) {
     if (name) for (const row of grid.querySelectorAll(`.aln-line[data-name="${CSS.escape(name)}"]`)) row.classList.add('over');
     tip.replaceChildren(...describe(col, name).filter(Boolean));
     tip.hidden = false;
-    if (scroll) marker.scrollIntoView({ block: 'nearest', inline: 'center' });
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    if (scroll) {
+      brought = performance.now();
+      marker.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
     const box = marker.getBoundingClientRect();
     const frame = grid.getBoundingClientRect();
     const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), window.innerWidth - tip.offsetWidth - 8);
     tip.style.left = `${left}px`;
     tip.style.top = frame.bottom + 8 + tip.offsetHeight < window.innerHeight ? `${frame.bottom + 8}px` : `${Math.max(8, frame.top - 8 - tip.offsetHeight)}px`;
   };
+  // The page scrolled under the explanation: it no longer points at its
+  // column. Not so when the keyboard brought the column into view itself.
+  let brought = 0;
+  function scrolled(event) {
+    if (event.target !== grid && performance.now() > brought + 300) leave();
+  }
   const leave = () => {
     Object.assign(at, { col: -1 });
     marker.hidden = true;
     tip.hidden = true;
+    window.removeEventListener('scroll', scrolled, true);
     for (const row of grid.querySelectorAll('.aln-line.over')) row.classList.remove('over');
   };
   seqs.addEventListener('mousemove', (event) => {
@@ -206,7 +217,8 @@ export function alignmentPanel(block, alleleName, opened = new Map()) {
     const box = seqs.getBoundingClientRect();
     openAt(Math.floor(((event.clientX - box.left) / box.width) * columns));
   });
-  seqs.addEventListener('mouseleave', () => { if (document.activeElement !== grid) leave(); });
+  // Wherever the pointer goes when it leaves the sequences, the explanation goes too.
+  for (const type of ['mouseleave', 'pointerleave', 'pointercancel']) seqs.addEventListener(type, leave);
   grid.addEventListener('blur', leave);
   grid.addEventListener('scroll', () => { if (document.activeElement !== grid) leave(); });
   grid.addEventListener('keydown', (event) => {

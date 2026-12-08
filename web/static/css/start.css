@@ -42,3 +42,39 @@
 .options { margin: 0.4rem 0 1.5rem; }
 .options summary { cursor: pointer; color: var(--muted); width: fit-content; }
 .options .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; padding: 1rem 0; }
+
+/* ---- Analyses kept in this browser ---- */
+.kept { margin: 2rem 0 0; max-width: 46rem; }
+.kept h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+.kept-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.kept-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding-right: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.kept-item:hover { border-color: var(--accent); }
+.kept-open {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  padding: 0.75rem 0 0.75rem 1rem;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+.kept-open b { font-family: var(--mono); font-size: 0.95rem; overflow-wrap: anywhere; }
+.kept-open small { grid-column: 1 / -1; color: var(--muted); font-size: 0.82rem; }
+.kept-bar { display: flex; gap: 2px; height: 0.6rem; border-radius: 3px; overflow: hidden; }
+.kept-bar i { display: block; min-width: 3px; background: var(--v); }
+#kept-about { font-size: 0.82rem; margin: 0.5rem 0 0; }
+@media (max-width: 560px) {
+  .kept-open { grid-template-columns: 1fr; }
+}

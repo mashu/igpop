@@ -192,11 +192,21 @@ export function positionsGrid(geneName, current = '') {
 
   const frame = el('div', { class: 'pos-grid', tabindex: '0', role: 'group', 'aria-label': `${plural(alleles.length, 'allele')} of ${geneName} at ${plural(sites.length, 'variable position')}. Use the arrow keys to move from base to base.` }, table);
   const at = { row: -1, col: -1 };
+  // The page scrolled under the explanation: it no longer points at its
+  // base. Not so when the keyboard brought the base into view itself.
+  let brought = 0;
+  function scrolled(event) {
+    if (event.target !== frame && performance.now() > brought + 300) leave();
+  }
   const leave = () => {
     Object.assign(at, { row: -1, col: -1 });
     tip.hidden = true;
+    window.removeEventListener('scroll', scrolled, true);
     for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
   };
+  // Leaving the grid closes the explanation; the button is there for a
+  // screen that is touched, where nothing is ever left.
+  const close = el('button', { type: 'button', class: 'tip-close', 'aria-label': 'Close', title: 'Close', text: '×', onclick: leave });
   // The explanation stays with its base while the grid scrolls, and goes
   // when the base leaves the part of the grid on display.
   const place = () => {
@@ -204,8 +214,10 @@ export function positionsGrid(geneName, current = '') {
     const box = table.tBodies[0].rows[at.row].cells[at.col + 1].getBoundingClientRect();
     const [view, head] = [frame.getBoundingClientRect(), table.tHead.getBoundingClientRect()];
     if (box.bottom <= head.bottom || box.top >= view.bottom || box.right <= view.left || box.left >= view.right) { leave(); return; }
+    // Measured at the left edge, where nothing narrows it.
+    tip.style.left = '8px';
     const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), window.innerWidth - tip.offsetWidth - 8);
-    tip.style.left = `${left}px`;
+    tip.style.left = `${Math.max(8, left)}px`;
     tip.style.top = box.bottom + 8 + tip.offsetHeight < window.innerHeight ? `${box.bottom + 8}px` : `${Math.max(8, box.top - 8 - tip.offsetHeight)}px`;
   };
   const point = (row, col, scroll) => {
@@ -216,10 +228,12 @@ export function positionsGrid(geneName, current = '') {
     const target = table.tBodies[0].rows[row].cells[col + 1];
     target.classList.add('over');
     table.tHead.rows[0].cells[col + 1].classList.add('over');
-    tip.replaceChildren(...describe(alleles[row], sites[col]).filter(Boolean));
+    tip.replaceChildren(close, ...describe(alleles[row], sites[col]).filter(Boolean));
     tip.hidden = false;
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
     if (scroll) {
       // Clear of the head and of the names, which stay in place.
+      brought = performance.now();
       Object.assign(target.style, { scrollMarginTop: `${table.tHead.offsetHeight + 4}px`, scrollMarginLeft: `${target.parentElement.cells[0].offsetWidth + 4}px` });
       target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
@@ -228,9 +242,10 @@ export function positionsGrid(geneName, current = '') {
   table.addEventListener('mousemove', (event) => {
     const target = event.target.closest('td[data-row]');
     if (target) point(Number(target.dataset.row), Number(target.dataset.col), false);
-    else if (document.activeElement !== frame) leave();
+    else leave();
   });
-  table.addEventListener('mouseleave', () => { if (document.activeElement !== frame) leave(); });
+  // Wherever the pointer goes when it leaves the grid, the explanation goes too.
+  for (const type of ['mouseleave', 'pointerleave', 'pointercancel']) frame.addEventListener(type, leave);
   frame.addEventListener('blur', leave);
   frame.addEventListener('scroll', () => { if (document.activeElement !== frame) leave(); else place(); });
   frame.addEventListener('keydown', (event) => {

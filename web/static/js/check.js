@@ -187,6 +187,7 @@ function runChecked() {
     : fasta;
   if (!kept.trim()) return checkFailed('Every allele of the file is left out: there is nothing to analyse.');
   $('progress-name').textContent = name;
+  state.fasta = kept;
   startProgress();
   show('progress');
   // Ask the browser not to evict the stored data when disk space is short.

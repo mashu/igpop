@@ -3,8 +3,16 @@
 import { $ } from './dom.js?v=BUILD';
 
 // What the page holds: the tables of the run on display and the choices
-// made about them.
-export const state = { limit: 10, prefix: 'igpop', marker: '_S', build: '', files: {}, alleles: [], variants: new Map(), alignments: new Map(), genes: new Map(), reference: new Map(), verdict: '', doubt: new Set() };
+// made about them. `run` is the run as the program left it (its files,
+// warnings and summary); `files` follows the limit. `fasta` is the
+// sequences the run was given, where the page has them. `choice` holds
+// the alleles put into or taken out of the final table by hand.
+export const state = {
+  limit: 10, prefix: 'igpop', marker: '_S', build: '', fasta: null,
+  run: { files: {}, warnings: [], summary: [] }, files: {},
+  alleles: [], variants: new Map(), alignments: new Map(), genes: new Map(), reference: new Map(),
+  verdict: '', doubt: new Set(), choice: new Map(),
+};
 
 export function show(section) {
   for (const id of ['start', 'check', 'progress', 'error', 'results']) $(id).hidden = id !== section;
@@ -30,7 +38,9 @@ export const isCandidate = (allele) => allele.allele_name.includes(state.marker)
 
 // A module that changes something others show says so here, instead of
 // calling them: 'section' (the part of the page on display changed),
-// 'verdicts' (the verdicts were worked out again with another limit).
+// 'results' (results were put on display), 'verdicts' (the verdicts were
+// worked out again with another limit), 'choice' (alleles were put into
+// or taken out of the final table).
 const listeners = {};
 export function on(event, handler) {
   (listeners[event] ||= []).push(handler);

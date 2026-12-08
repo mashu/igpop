@@ -1,18 +1,24 @@
 // The results page: the counts, the filters and the list of alleles.
 
 import { alignmentPanel } from './alignment.js?v=BUILD';
-import { $, el, hint, plural, selectTab } from './dom.js?v=BUILD';
+import { byHand, followVerdicts, isIncluded, selectionFiles, setIncluded } from './choice.js?v=BUILD';
+import { $, download, el, hint, plural, selectTab } from './dom.js?v=BUILD';
 import { haplotypePanel } from './haplotype.js?v=BUILD';
-import { CONFIRM, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
-import { renderData, renderFiles, renderMethod, renderReport } from './pages.js?v=BUILD';
+import { CONFIRM, RUN_LIMIT, applyLimit, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
+import { renderData, renderFiles, renderMethod } from './pages.js?v=BUILD';
 import { loadPopulations } from './populations.js?v=BUILD';
 import { loadPositions, positionsFold, positionsGrid, referenceWords } from './positions.js?v=BUILD';
-import { isCandidate, on, show, state } from './state.js?v=BUILD';
+import { renderReport } from './report.js?v=BUILD';
+import { emit, isCandidate, on, show, state } from './state.js?v=BUILD';
 import { given, number, parseAlignments, parseTSV } from './tsv.js?v=BUILD';
 import { changeWords, detailSection, scoreWords, variantTable } from './variants.js?v=BUILD';
 import { HAPLOTYPES, PLACEMENTS, ROUTES, VERDICTS, badge, chips, idWords, scoreText } from './words.js?v=BUILD';
 
-export function display(files, warnings, summary = []) {
+/** Put results on display. `saved` is given for an analysis that was
+ *  kept: what it is called in the store, and how it was left (the limit,
+ *  the candidate marker, the alleles decided by hand). */
+export function display(files, warnings, summary = [], saved = null) {
+  state.run = { files: { ...files }, warnings: warnings || [], summary };
   state.files = files;
   state.alleles = parseTSV(files['alleles.tsv']);
   state.placements = null;
@@ -32,7 +38,10 @@ export function display(files, warnings, summary = []) {
   state.alignments = parseAlignments(files['alignments.txt']);
   rememberVerdicts(files);
   state.verdict = '';
-  state.marker = $('opt-marker').value || '_S';
+  state.doubt.clear();
+  state.marker = saved ? saved.marker : $('opt-marker').value || '_S';
+  state.choice = new Map(Object.entries(saved ? saved.choice : {}));
+  if (saved && saved.limit !== RUN_LIMIT) applyLimit(saved.limit);
 
   const candidates = state.alleles.filter(isCandidate).length;
   $('results-title').textContent = `Results for ${state.prefix}`;
@@ -49,6 +58,7 @@ export function display(files, warnings, summary = []) {
   renderFiles();
   selectTab('tab-alleles');
   show('results');
+  emit('results', saved);
   $('results-title').focus();
 }
 
@@ -110,15 +120,14 @@ function renderFilters() {
   const places = Object.keys(PLACEMENTS).filter((p) => state.alleles.some((a) => a.locus_status === p));
   $('f-place').replaceChildren(el('option', { value: '', text: 'any' }),
     ...places.map((p) => el('option', { value: p, text: `${PLACEMENTS[p].label} (${state.alleles.filter((a) => a.locus_status === p).length})` })));
-  $('f-search').value = '';
-  $('f-kind').value = '';
+  for (const id of ['f-search', 'f-kind', 'f-incl', 'f-order']) $(id).value = '';
 }
 
 /** Show the alleles with one kind of placement, in the allele list. */
 function showPlacement(status) {
   state.verdict = '';
   renderTiles();
-  for (const id of ['f-search', 'f-gene', 'f-kind', 'f-hap']) $(id).value = '';
+  for (const id of ['f-search', 'f-gene', 'f-kind', 'f-hap', 'f-incl']) $(id).value = '';
   $('f-place').value = status;
   $('fold-filters').open = true;
   selectTab('tab-alleles');
@@ -128,7 +137,7 @@ function showPlacement(status) {
 
 /** What the folded controls are set to, so that nothing set is hidden. */
 function renderFolds() {
-  const active = ['f-kind', 'f-hap', 'f-place'].filter((id) => $(id).value).length;
+  const active = ['f-kind', 'f-hap', 'f-place', 'f-incl'].filter((id) => $(id).value).length;
   $('fold-filters-state').textContent = active ? `: ${active} set` : '';
   $('fold-reading-state').textContent = `: supported from a score of ${state.limit}`;
 }
@@ -156,9 +165,9 @@ function renderDoubt() {
   const totals = counts.map((c) => shown.reduce((sum, verdict) => sum + c[verdict], 0));
   const most = Math.max(1, ...totals);
   const all = totals.reduce((sum, n) => sum + n, 0);
-  $('fold-doubt').hidden = !all;
+  $('doubt-panel').hidden = !all;
   for (const group of [...state.doubt]) if (!totals[group]) state.doubt.delete(group);
-  $('fold-doubt-state').textContent = state.doubt.size ? `: showing ${[...state.doubt].sort().map((g) => DOUBT_GROUPS[g]).join(', ')}` : '';
+  $('doubt-state').textContent = state.doubt.size ? `: showing ${[...state.doubt].sort().map((g) => DOUBT_GROUPS[g]).join(', ')}` : '';
   const bars = DOUBT_GROUPS.map((name, group) => {
     const parts = shown.filter((verdict) => counts[group][verdict]).map((verdict) => `${counts[group][verdict]} ${VERDICTS[verdict].label.toLowerCase()}`);
     const button = el('button', { type: 'button', class: 'doubt-bar', 'aria-pressed': String(state.doubt.has(group)), disabled: totals[group] ? null : '',
@@ -180,7 +189,7 @@ function renderDoubt() {
       hint('How to read this', el('span', { class: 'help-text' },
         el('span', { text: `Each bar counts the alleles with that many differences that are not supported by themselves at the current limit (${state.limit}). The colours are the verdicts of the alleles.` }),
         el('span', { text: 'An allele with unsupported differences can still be supported, when its exact sequence was found on phased chromosomes.' }),
-        el('span', { text: 'Select one or more bars to show only those alleles in the list below; select a bar again to release it.' })))),
+        el('span', { text: 'Select one or more bars to show only those alleles in the list below; select a bar again to release it. The buttons above the list then put the alleles shown into the final table or take them out.' })))),
     el('div', { class: 'doubt-chart', role: 'group', 'aria-label': 'Alleles by number of unsupported differences' }, bars),
     el('p', { class: 'doubt-axis muted', text: 'unsupported differences in the allele' }),
     state.doubt.size ? el('button', { type: 'button', class: 'link', text: 'Show all again', onclick: () => { state.doubt.clear(); renderAlleles(); } }) : '');
@@ -192,8 +201,10 @@ function visibleAlleles() {
   const kind = $('f-kind').value;
   const hap = $('f-hap').value;
   const place = $('f-place').value;
+  const included = $('f-incl').value;
   return state.alleles.filter((a) => {
     if (place && a.locus_status !== place) return false;
+    if (included && isIncluded(a) !== (included === 'in')) return false;
     if (state.verdict && a.verdict !== state.verdict) return false;
     if (state.doubt.size && !state.doubt.has(doubtOf(a))) return false;
     if (gene && a.gene !== gene) return false;
@@ -205,10 +216,57 @@ function visibleAlleles() {
   });
 }
 
+/** The final table above the list: how many alleles are in it, the
+ *  buttons that put the alleles shown into it or take them out, and its
+ *  downloads. */
+function renderSelection() {
+  const total = state.alleles.length;
+  const included = state.alleles.filter(isIncluded).length;
+  const inside = shown.filter(isIncluded).length;
+  const changed = byHand().length;
+  const these = shown.length === total ? `all ${total}` : `the ${shown.length} shown`;
+  const files = selectionFiles();
+  const file = (name, label, title) => el('button', { type: 'button', class: 'link', title, text: label, onclick: () => download(`${state.prefix}.${name}`, selectionFiles()[name]) });
+  $('selection').replaceChildren(
+    el('p', { class: 'selection-count' },
+      el('b', { text: `${included} of ${total}` }), ' alleles in the final table',
+      shown.length === total ? null : el('span', { class: 'muted', text: ` · ${shown.length} shown, ${inside} of them included` }),
+      changed ? el('span', { class: 'muted', text: ` · ${changed} decided by hand` }) : null,
+      hint('What the final table is', el('span', { class: 'help-text' },
+        el('span', { text: 'The final table holds the alleles you keep. An allele is in it when it is supported or identical to the reference, and out of it otherwise, until you decide differently with the tick before its name.' }),
+        el('span', { text: 'The two buttons act on the alleles listed below, so filter the list first: by a verdict above, by a bar of the chart, by gene or by search.' }),
+        el('span', { text: 'What you decide by hand stays when you move the limit. The analysis is kept in this browser with it.' })))),
+    el('div', { class: 'selection-actions' },
+      el('button', { type: 'button', class: 'link', text: `Include ${these}`, disabled: inside === shown.length ? '' : null, onclick: () => setIncluded(shown, true) }),
+      el('button', { type: 'button', class: 'link', text: `Exclude ${these}`, disabled: inside === 0 ? '' : null, onclick: () => setIncluded(shown, false) }),
+      changed ? el('button', { type: 'button', class: 'link', text: 'Back to the verdicts', title: 'Forget what was decided by hand: the final table follows the verdicts again.', onclick: followVerdicts }) : null,
+      el('span', { class: 'selection-files' }, el('span', { class: 'muted', text: 'Download' }),
+        file('alleles.included.tsv', 'Final table', `The ${included} included alleles, one row each, with everything alleles.tsv holds.`),
+        files['alleles.included.fasta'] != null ? file('alleles.included.fasta', 'FASTA', `The sequences of the ${included} included alleles.`) : null,
+        file('alleles.excluded.tsv', 'Left out', `The ${total - included} alleles that are not in the final table.`))));
+}
+
+/** Show every tick as the final table stands now. */
+function showChoice() {
+  for (const card of $('alleles').querySelectorAll('.card[data-allele]')) {
+    const allele = byName.get(card.dataset.allele);
+    const included = allele ? isIncluded(allele) : true;
+    card.classList.toggle('out', !included);
+    card.querySelector('.row-tick').checked = included;
+  }
+}
+
+// The alleles of the list as it stands, and every allele by its name.
+let shown = [];
+let byName = new Map();
+
 export function renderAlleles() {
   renderDoubt();
   const rows = visibleAlleles();
+  shown = rows;
+  byName = new Map(state.alleles.map((a) => [a.allele_name, a]));
   renderFolds();
+  renderSelection();
   const list = $('alleles');
   list.replaceChildren();
   $('count').textContent = `Showing ${rows.length} of ${state.alleles.length} alleles.`;
@@ -249,8 +307,15 @@ function routeTag(allele) {
 
 function alleleCard(allele) {
   const body = el('div', { class: 'card-body' });
-  const card = el('details', { class: `card v-${allele.verdict}` },
+  const included = isIncluded(allele);
+  const tick = el('input', { type: 'checkbox', class: 'row-tick', checked: included ? '' : null,
+    'aria-label': `${allele.allele_name}: in the final table`, title: 'Ticked: in the final table. Untick to leave this allele out.' });
+  // A tick decides about the final table and does not open the allele.
+  tick.addEventListener('click', (event) => event.stopPropagation());
+  tick.addEventListener('change', () => setIncluded([allele], tick.checked));
+  const card = el('details', { class: `card v-${allele.verdict}${included ? '' : ' out'}`, 'data-allele': allele.allele_name },
     el('summary', {},
+      tick,
       el('span', { class: 'name', text: allele.allele_name }),
       badge(allele.verdict),
       scorePill(allele),
@@ -328,13 +393,58 @@ function alleleDetail(allele) {
 
 /** The list and the filters of the results page answer to typing. */
 export function wireResults() {
-  for (const id of ['f-search', 'f-gene', 'f-kind', 'f-hap', 'f-place', 'f-order']) $(id).addEventListener('input', renderAlleles);
+  for (const id of ['f-search', 'f-gene', 'f-kind', 'f-hap', 'f-place', 'f-incl', 'f-order']) $(id).addEventListener('input', renderAlleles);
 }
+
+/** Show one allele in the list, opened: from a name anywhere on the page. */
+function showAllele(name) {
+  state.verdict = '';
+  state.doubt.clear();
+  renderTiles();
+  for (const id of ['f-gene', 'f-kind', 'f-hap', 'f-place', 'f-incl', 'f-order']) $(id).value = '';
+  $('f-search').value = name;
+  selectTab('tab-alleles');
+  renderAlleles();
+  const card = [...$('alleles').querySelectorAll('.card[data-allele]')].find((c) => c.dataset.allele === name);
+  if (!card) return;
+  card.open = true;
+  card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/** Show the alleles of one verdict, of the candidates or the trusted
+ *  alleles or both, in the list. */
+function showVerdict(verdict, kind = '') {
+  state.verdict = verdict;
+  state.doubt.clear();
+  renderTiles();
+  for (const id of ['f-search', 'f-gene', 'f-hap', 'f-place', 'f-incl']) $(id).value = '';
+  $('f-kind').value = kind;
+  $('fold-filters').open = Boolean(kind);
+  selectTab('tab-alleles');
+  renderAlleles();
+  $('tiles').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+// Other parts of the page lead to the list by saying what to show.
+on('show-allele', showAllele);
+on('show-verdict', showVerdict);
+on('show-placement', showPlacement);
 
 // Another limit gives other verdicts: everything that shows them follows.
 on('verdicts', () => {
   renderTiles();
   renderAlleles();
   renderMethod();
+  renderReport();
+  renderFiles();
+});
+
+// The final table changed: the ticks, its count and its files follow.
+on('choice', () => {
+  if ($('f-incl').value) renderAlleles();
+  else {
+    showChoice();
+    renderSelection();
+  }
   renderFiles();
 });
