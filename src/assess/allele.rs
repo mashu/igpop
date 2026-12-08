@@ -1,5 +1,7 @@
-//! One allele: the verdicts of its variants and its haplotype check
-//! combined into one verdict, with the reason in words.
+//! One allele: the verdicts of its bases and its haplotype check combined
+//! into one verdict, with the reason in words. Its bases are its own
+//! differences from the reference and the reference bases it has where
+//! another allele of its gene differs.
 
 use super::{assess_variant, AlleleHaplotype, Filter, HaplotypeSupport, Judge, VariantResult, Verdict};
 use crate::hap;
@@ -41,7 +43,10 @@ pub struct AlleleResult<'a> {
     /// Whether, and why, its variants calibrate the score.
     pub yardstick: Yardstick,
     pub variants: Vec<VariantResult>,
-    /// The verdict from the frequencies of its variants alone.
+    /// What was concluded about the reference bases it has where another
+    /// allele of its gene differs, in the order of `placed.reference`.
+    pub reference: Vec<VariantResult>,
+    /// The verdict from the frequencies of its bases alone.
     pub by_frequency: Verdict,
     /// The verdict: `by_frequency`, raised to `supported` if the allele's
     /// exact sequence is established as a haplotype.
@@ -79,11 +84,30 @@ impl AlleleResult<'_> {
         self.variants.iter().filter(|v| wanted(v)).map(|v| v.id.clone()).collect()
     }
 
-    /// The lowest-scoring variant: an allele is only as well supported as
-    /// its weakest variant.
+    /// Every base the allele is judged by: its differences, then the
+    /// reference bases at the other variable positions of its gene.
+    pub fn judged(&self) -> impl Iterator<Item = &VariantResult> {
+        self.variants.iter().chain(&self.reference)
+    }
+
+    /// The bases that can be held against the allele: its differences,
+    /// and the reference bases that were looked for and lack support. A
+    /// reference base without population data is not held against it.
+    fn held(&self) -> impl Iterator<Item = &VariantResult> {
+        let weak = |v: &&VariantResult| matches!(v.verdict, Verdict::Inconclusive | Verdict::NeedsConfirmation);
+        self.variants.iter().chain(self.reference.iter().filter(weak))
+    }
+
+    /// The reference bases that are not supported.
+    pub fn reference_unsupported(&self) -> Vec<String> {
+        self.held().skip(self.variants.len()).map(|v| v.id.clone()).collect()
+    }
+
+    /// The lowest-scoring base: an allele is only as well supported as
+    /// its weakest base.
     pub fn weakest(&self) -> Option<(f64, &str)> {
         let mut weakest: Option<(f64, &str)> = None;
-        for v in &self.variants {
+        for v in self.judged() {
             if let Some(x) = v.score {
                 if weakest.is_none_or(|(w, _)| x < w) {
                     weakest = Some((x, &v.id));
@@ -101,7 +125,7 @@ impl AlleleResult<'_> {
         let parts: Vec<String> = Filter::ALL
             .iter()
             .filter_map(|f| {
-                let k = self.variants.iter().filter(|v| v.filters.contains(f)).count();
+                let k = self.held().filter(|v| v.filters.contains(f)).count();
                 (k > 0).then(|| format!("{}:{k}", f.as_str()))
             })
             .collect();
@@ -126,6 +150,28 @@ impl AlleleResult<'_> {
     }
 }
 
+/// The bases with this verdict, by their ids.
+fn with(of: &[VariantResult], verdict: Verdict) -> Vec<&str> {
+    of.iter().filter(|v| v.verdict == verdict).map(|v| v.id.as_str()).collect()
+}
+
+/// The reference bases of an allele none of which lacks support, in
+/// words; `None` if it is judged at no reference base. `other` is
+/// "other " for an allele with differences of its own.
+fn reference_words(reference: &[VariantResult], other: &str) -> Option<String> {
+    let total = reference.len();
+    let supported = with(reference, Verdict::Supported).len();
+    match total - supported {
+        _ if total == 0 => None,
+        0 => Some(format!(
+            "the reference base at the {total} {other}variable position(s) of the gene has population support"
+        )),
+        unknown => Some(format!(
+            "the reference base at {supported} of {total} {other}variable position(s) of the gene has population support, {unknown} without population data"
+        )),
+    }
+}
+
 /// `other_build`: a build on which the allele's gene does have coordinates.
 pub fn assess_allele<'a>(
     judge: &Judge,
@@ -137,13 +183,32 @@ pub fn assess_allele<'a>(
     other_build: Option<&str>,
 ) -> AlleleResult<'a> {
     let variants: Vec<VariantResult> = placed.variants.iter().map(|c| assess_variant(judge, placed, c)).collect();
+    let reference: Vec<VariantResult> = placed.reference.iter().map(|c| assess_variant(judge, placed, c)).collect();
     let total = variants.len();
-    let with = |verdict: Verdict| -> Vec<&str> { variants.iter().filter(|v| v.verdict == verdict).map(|v| v.id.as_str()).collect() };
+    // The bases with a verdict, in words: the allele's own differences,
+    // and the reference bases at the other variable positions of its gene.
     let weakest = |verdict: Verdict, what: &str| {
-        let ids = with(verdict);
-        (verdict, format!("{} of {total} variant(s) {what}: {}", ids.len(), ids.join(";")))
+        let (own, copied) = (with(&variants, verdict), with(&reference, verdict));
+        let mut parts = Vec::new();
+        if !own.is_empty() {
+            parts.push(format!("{} of {total} variant(s) {what}: {}", own.len(), own.join(";")));
+        }
+        if !copied.is_empty() {
+            parts.push(format!(
+                "the reference base at {} of {} {}variable position(s) of the gene {what}: {}",
+                copied.len(),
+                reference.len(),
+                if total == 0 { "" } else { "other " },
+                copied.join(";")
+            ));
+        }
+        (verdict, parts.join("; "))
     };
-    // By frequency, the verdict of an allele is that of its weakest variant.
+    let any = |verdict: Verdict, of: &[VariantResult]| of.iter().any(|v| v.verdict == verdict);
+    // A reference base without population data is not held against an
+    // allele: only a base that was looked for can lack support.
+    let lacks = |verdict: Verdict| any(verdict, &variants) || any(verdict, &reference);
+    // By frequency, the verdict of an allele is that of its weakest base.
     let (by_frequency, frequency_reason) = match placed.status {
         Status::NoCoordinates => (
             Verdict::NotPlaced,
@@ -156,11 +221,23 @@ pub fn assess_allele<'a>(
             Verdict::NotPlaced,
             "too different from the locus of its gene (below --min-identity)".to_string(),
         ),
-        _ if total == 0 => (Verdict::MatchesReference, "no difference from the reference genome".to_string()),
-        _ if !with(Verdict::NeedsConfirmation).is_empty() => weakest(Verdict::NeedsConfirmation, "without population support"),
-        _ if !with(Verdict::Inconclusive).is_empty() => weakest(Verdict::Inconclusive, "with weak population support"),
-        _ if !with(Verdict::NotAssessed).is_empty() => weakest(Verdict::NotAssessed, "without population data"),
-        _ => (Verdict::Supported, format!("all variants ({total}) have population support")),
+        _ if lacks(Verdict::NeedsConfirmation) => weakest(Verdict::NeedsConfirmation, "without population support"),
+        _ if lacks(Verdict::Inconclusive) => weakest(Verdict::Inconclusive, "with weak population support"),
+        _ if total == 0 => (
+            Verdict::MatchesReference,
+            match reference_words(&reference, "") {
+                Some(words) => format!("no difference from the reference genome; {words}"),
+                None => "no difference from the reference genome".to_string(),
+            },
+        ),
+        _ if any(Verdict::NotAssessed, &variants) => weakest(Verdict::NotAssessed, "without population data"),
+        _ => (
+            Verdict::Supported,
+            match reference_words(&reference, "other ") {
+                Some(words) => format!("all variants ({total}) have population support; {words}"),
+                None => format!("all variants ({total}) have population support"),
+            },
+        ),
     };
     // An allele whose exact sequence is established as a haplotype is
     // supported whatever the frequencies of its single variants.
@@ -222,6 +299,7 @@ pub fn assess_allele<'a>(
         trusted,
         yardstick,
         variants,
+        reference,
         by_frequency,
         verdict,
         reason,
@@ -229,5 +307,88 @@ pub fn assess_allele<'a>(
         haplotype: haplotype.assessment,
         haplotype_coincidence: haplotype.coincidence,
         haplotype_support: haplotype.support,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::assess::{ScoreModel, ScoreSource};
+    use crate::config::Limits;
+    use crate::evidence::tests::evidence;
+    use crate::locus::{Called, Placement};
+    use crate::variant::{reference_base, Kind};
+
+    /// An allele identical to the reference, judged at one position where
+    /// another allele of its gene differs.
+    fn verdict_with(copies_of_variant: u32) -> (Verdict, String) {
+        let ev = evidence(&[((100, b"A".to_vec(), b"G".to_vec()), copies_of_variant)]);
+        let model = ScoreModel {
+            calibration: None,
+            source: ScoreSource::None,
+            description: String::new(),
+        };
+        let limits = Limits {
+            common: 0.01,
+            supported: 2.0,
+            confirm: 0.1,
+            coincidence: 0.05,
+        };
+        let placed = Placed {
+            allele: "G1*01".to_string(),
+            gene: "G1".to_string(),
+            status: Status::Ok,
+            placement: Some(Placement {
+                window: 0,
+                contig: "c".to_string(),
+                span: (94, 120),
+                reverse: false,
+                identity: 1.0,
+                score: 54,
+                rival: None,
+                shared: Vec::new(),
+                missing: (0, 0),
+                length: 27,
+                agrees: Vec::new(),
+                row: Vec::new(),
+                insertions: Vec::new(),
+            }),
+            variants: Vec::new(),
+            reference: vec![Called {
+                key: reference_base(100, b'A'),
+                kind: Kind::Ref,
+                allele_pos: 7,
+                strand_pos: 7,
+                reverse: false,
+            }],
+        };
+        let judge = Judge {
+            ev: &ev,
+            model: &model,
+            limits: &limits,
+        };
+        let none = AlleleHaplotype {
+            assessment: None,
+            coincidence: None,
+            support: None,
+        };
+        let result = assess_allele(&judge, &placed, "B", true, Yardstick::No, none, None);
+        (result.verdict, result.reason)
+    }
+
+    #[test]
+    fn a_reference_base_nobody_has_is_held_against_the_allele() {
+        // The reference base is frequent: the allele matches the reference.
+        let (verdict, reason) = verdict_with(300);
+        assert!(verdict == Verdict::MatchesReference, "{} {reason}", verdict.as_str());
+        assert!(
+            reason.ends_with("the reference base at the 1 variable position(s) of the gene has population support"),
+            "{reason}"
+        );
+        // Every chromosome has the variant: the reference base was looked
+        // for and never seen.
+        let (verdict, reason) = verdict_with(1000);
+        assert!(verdict == Verdict::NeedsConfirmation, "{} {reason}", verdict.as_str());
+        assert!(reason.contains("the reference base at 1 of 1 variable position"), "{reason}");
     }
 }

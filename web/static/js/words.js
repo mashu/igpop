@@ -5,11 +5,11 @@ import { el } from './dom.js?v=BUILD';
 import { given } from './tsv.js?v=BUILD';
 
 export const VERDICTS = {
-  supported: { label: 'Supported', icon: '✓', help: 'Every difference from the reference is an established population variant, or the exact sequence of the allele is established on phased chromosomes.' },
-  inconclusive: { label: 'Inconclusive', icon: '?', help: 'At least one difference is seen in people, but too rarely to tell a real variant from an error.' },
-  needs_confirmation: { label: 'Needs confirmation', icon: '!', help: 'At least one difference looks like an arbitrary base change. Confirm it independently.' },
+  supported: { label: 'Supported', icon: '✓', help: 'Every difference from the reference is an established population variant, and so is the reference base wherever another allele of the gene differs; or the exact sequence of the allele is established on phased chromosomes.' },
+  inconclusive: { label: 'Inconclusive', icon: '?', help: 'At least one base the allele is judged by is seen in people, but too rarely to tell a real variant from an error.' },
+  needs_confirmation: { label: 'Needs confirmation', icon: '!', help: 'At least one base the allele is judged by looks like an arbitrary base change. Confirm it independently.' },
   not_assessed: { label: 'Not assessed', icon: '–', help: 'No population data could be read for at least one difference.' },
-  matches_reference: { label: 'Matches reference', icon: '=', help: 'No difference from the reference genome.' },
+  matches_reference: { label: 'Matches reference', icon: '=', help: 'No difference from the reference genome, and the reference base has population support wherever another allele of the gene differs.' },
   not_placed: { label: 'Not placed', icon: '×', help: 'The allele could not be aligned to a locus.' },
 };
 
@@ -44,7 +44,7 @@ export const HAPLOTYPES = {
   not_checked: { label: 'Not checked', help: 'Not placed, or no phased data for this build.' },
 };
 
-export const OUTPUTS = ['report.md', 'final.tsv', 'alleles.tsv', 'variants.tsv', 'alignments.tsv', 'alignments.txt', 'score_model.tsv', 'score_levels.tsv', 'haplotype_calibration.tsv', 'populations.tsv', 'site_quality.tsv', 'datasets.tsv'];
+export const OUTPUTS = ['report.md', 'final.tsv', 'alleles.tsv', 'variants.tsv', 'positions.tsv', 'alignments.tsv', 'alignments.txt', 'score_model.tsv', 'score_levels.tsv', 'haplotype_calibration.tsv', 'populations.tsv', 'site_quality.tsv', 'datasets.tsv'];
 
 export const ROUTES = {
   frequency: { label: 'by frequency', help: 'Each difference is an established population variant.' },
@@ -57,12 +57,13 @@ export const FILE_NOTES = {
   'final.tsv': 'Alleles that passed',
   'alleles.tsv': 'Every allele: verdict, reasons, haplotype check',
   'variants.tsv': 'Every difference with all population evidence',
+  'positions.tsv': 'Every allele at every variable position of its gene: its difference, or the reference base it has there',
   'alignments.tsv': 'Where each allele was placed',
   'alignments.txt': 'Alignments to read by eye',
   'score_model.tsv': 'The curve behind the score',
   'score_levels.tsv': 'Real variants and possible changes counted per level of support',
   'haplotype_calibration.tsv': 'How often an arbitrary change is found on phased chromosomes',
-  'populations.tsv': 'Every count behind the verdicts: one row per difference and population',
+  'populations.tsv': 'Every count behind the verdicts: one row per judged base and population',
   'site_quality.tsv': 'How far each dataset\u2019s counts can be trusted at each difference',
   'datasets.tsv': 'The populations of the run: who they are and how many chromosomes',
 };
@@ -101,7 +102,11 @@ export const SITE_QC = [
 ];
 
 /** Variant ids of the tables, such as rs1(A>T:163,106805343), in words. */
-export const idWords = (text) => text.replace(/([^\s;,(]+)\(([A-Z-]+)>([A-Z-]+):(\d+),\d+\)/g, (_, id, from, to, at) => `${id === '.' ? 'a difference without rsID' : id} (${from} to ${to} at position ${at})`).replace(/;/g, ', ');
+export const idWords = (text) => text
+  .replace(/([^\s;,(]+)\(([A-Z-]+)>([A-Z-]+):(\d+),\d+\)/g, (_, id, from, to, at) => `${id === '.' ? 'a difference without rsID' : id} (${from} to ${to} at position ${at})`)
+  .replace(/([^\s;,(]+)\(=([A-Z]):(\d+),\d+\)/g, (_, id, base, at) => `${id === '.' ? 'a position without rsID' : id} (reference base ${base} at position ${at})`)
+  .replace(/(\d+) ((?:other )?variable) position\(s\)/g, (_, n, words) => `${n} ${words} position${n === '1' ? '' : 's'}`)
+  .replace(/;(?! the reference base) ?/g, ', ');
 
 export const BASE_WORDS = { '.': 'same as the reference', '-': 'base missing (deletion)', ' ': 'not covered by this allele' };
 

@@ -8,11 +8,13 @@ For every allele it
 
 1. aligns the sequence to the gene *you* name, at coordinates you can
    see and change,
-2. writes each difference from the reference as a normalised variant,
-3. looks each variant up in seven collections of people (1000 Genomes,
-   gnomAD, ALFA, GenomeAsia, ToMMo, the Westlake BioBank and the studies
-   collected by dbSNP), group by group,
-4. scores each variant by how much more typical its frequency is of real
+2. writes each difference from the reference as a normalised variant, and
+   notes where the allele has the reference base while another allele of
+   the same gene differs,
+3. looks each of these bases up in seven collections of people (1000
+   Genomes, gnomAD, ALFA, GenomeAsia, ToMMo, the Westlake BioBank and the
+   studies collected by dbSNP), group by group,
+4. scores each base by how much more typical its frequency is of real
    variants than of arbitrary base changes, measured in the same data,
 5. looks for the whole sequence on the phased chromosomes of 1000 Genomes,
 6. gives every allele a verdict in words (`supported`, `inconclusive` or
@@ -35,6 +37,8 @@ indexes that sit next to the remote files.
 
 It is the successor of [IgSNPer.jl](https://gitlab.com/gkhlab/igsnper.jl),
 which took the first dbSNP sub-dataset above a fixed frequency threshold
-and counted the differences below it. igpop replaces that with allele
-counts per population, confidence bounds, a calibrated score and a check
-of the whole sequence, and reports site quality next to every verdict.
+and counted the differences below it. Like IgSNPer, igpop judges every
+allele at every position where an allele of its gene varies. It replaces
+the threshold with allele counts per population, confidence bounds, a
+calibrated score and a check of the whole sequence, and reports site
+quality next to every verdict.

@@ -4,6 +4,8 @@
 //!
 //! - `alleles`: one row per allele (`alleles.tsv`, `final.tsv`);
 //! - `variants`: one row per difference of an allele (`variants.tsv`);
+//! - `positions`: every allele at every variable position of its gene,
+//!   differences and reference bases alike (`positions.tsv`);
 //! - `populations`: what each population says about each difference
 //!   (`populations.tsv`), the quality of each position in each dataset
 //!   (`site_quality.tsv`), and who the populations are (`datasets.tsv`);
@@ -15,12 +17,14 @@ mod alignments;
 mod alleles;
 mod calibration;
 mod populations;
+mod positions;
 mod variants;
 
 pub use alignments::{alignments_legend, alignments_table, alignments_text, PlacedRow};
 pub use alleles::alleles_table;
 pub use calibration::{haplotype_table, levels_table};
 pub use populations::{datasets_table, populations_table, quality_table, DatasetRow, PopulationRow, QualityRow, Site};
+pub use positions::positions_table;
 pub use variants::{variants_table, VariantRow};
 
 type Cells<T> = Box<dyn Fn(&T) -> Vec<String>>;

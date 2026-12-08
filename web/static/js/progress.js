@@ -29,8 +29,8 @@ export function showStored(bytes, reading) {
 const STEPS = [
   { id: 'place', label: 'Placing alleles on their genes', now: 'Reading the reference sequence of each gene and aligning your alleles to it.', starts: /reference:|^aligning/ },
   { id: 'download', label: 'Fetching population data', now: 'Fetching the regions of your genes from each dataset.', starts: /^downloading|^progress:/ },
-  { id: 'read', label: 'Reading frequencies and haplotypes', now: 'Looking up every difference in the population data.', starts: /^reading / },
-  { id: 'judge', label: 'Judging the alleles', now: 'Scoring every difference and writing the results.', starts: /^score:/ },
+  { id: 'read', label: 'Reading frequencies and haplotypes', now: 'Looking up every difference, and the reference base where another allele of the gene differs, in the population data.', starts: /^reading / },
+  { id: 'judge', label: 'Judging the alleles', now: 'Scoring every base an allele is judged by and writing the results.', starts: /^score:/ },
 ];
 
 export const run = { step: -1, started: 0, timer: null, sources: new Map(), titles: new Map(), store: '', kept: '' };

@@ -175,14 +175,16 @@ function bySeen(groups) {
 /** A dataset that has not seen a difference, with the chromosomes it examined. */
 const examined = (g) => (g.total && g.total.an > 0 ? `${g.source} (${g.total.an.toLocaleString('en')} chromosomes)` : g.source);
 
+/** The width of a bar on the scale of the frequency line: one in a
+ *  million to 100%. */
+export const barWidth = (af) => `${Math.max(2, Math.min(100, ((Math.log10(af) - LOG_MIN) / -LOG_MIN) * 100))}%`;
+
 /** The population data of one difference, briefly, for a popup: per
  *  source the chromosomes that carry it, and the populations where it is
  *  most frequent as bars on the scale of the frequency line. */
 function peoplePopup(v) {
   const [carried, without] = bySeen(populations(v));
   const support = number(v.support);
-  // The same scale as the frequency line: one in a million to 100%.
-  const width = (af) => `${Math.max(2, Math.min(100, ((Math.log10(af) - LOG_MIN) / -LOG_MIN) * 100))}%`;
   const blocks = carried.map((g) => {
     const seen = g.rows.filter((r) => share(r) > 0).sort((x, y) => share(y) - share(x));
     const top = seen.slice(0, 3);
@@ -191,7 +193,7 @@ function peoplePopup(v) {
         g.total && g.total.an > 0 ? el('span', { text: `${g.total.ac.toLocaleString('en')} of ${g.total.an.toLocaleString('en')}` }) : null),
       el('span', { class: 'tip-rows' }, top.flatMap((r) => [
         el('span', { class: 'tip-name', text: r.name }),
-        el('span', { class: 'tip-track' }, el('i', { class: `a-${r.ancestry}`, style: `width:${width(share(r))}` })),
+        el('span', { class: 'tip-track' }, el('i', { class: `a-${r.ancestry}`, style: `width:${barWidth(share(r))}` })),
         el('span', { class: 'tip-count', text: Number.isFinite(r.ac) && r.an ? `${r.estimated ? '~' : ''}${r.ac.toLocaleString('en')} of ${r.an.toLocaleString('en')}` : '' }),
         el('span', { class: 'tip-share', text: percent(share(r)) }),
       ])),

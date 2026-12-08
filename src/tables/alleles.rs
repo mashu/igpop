@@ -50,8 +50,11 @@ pub fn alleles_table<'a>() -> Table<AlleleResult<'a>> {
         .col("missing_5prime", move |r: &R| missing(r, 0))
         .col("missing_3prime", move |r: &R| missing(r, 1))
         .col("n_variants", |r: &R| r.variants.len().to_string())
+        .col("reference_positions", |r: &R| r.reference.len().to_string())
+        .col("reference_unsupported", |r: &R| r.reference_unsupported().len().to_string())
+        .col("reference_unsupported_str", |r: &R| list(&r.reference_unsupported()))
         .col("min_score", |r: &R| r.weakest().map_or(".".to_string(), |(x, _)| format!("{x:.3}")))
-        .col("min_score_variant", |r: &R| {
+        .col("min_score_base", |r: &R| {
             r.weakest().map_or(".".to_string(), |(_, id)| id.to_string())
         })
         .col("common", move |r: &R| of(r, Class::Common).len().to_string())

@@ -28,12 +28,19 @@ pub struct Study {
 /// (dataset, frequency).
 type Reported = (Lookup, Vec<(String, f64)>);
 
+/// The rsID of a position and the frequencies reported for its reference
+/// base, as (dataset, frequency).
+type ReferenceBase = (String, Vec<(String, f64)>);
+
 /// What dbSNP holds for the regions read.
 #[derive(Default)]
 pub struct Dbsnp {
     pub rsids: HashMap<Lookup, String>,
     /// Frequencies per variant allele, as (dataset, frequency).
     freqs: HashMap<Lookup, Vec<(String, f64)>>,
+    /// Per position with a single-base variant: the rsID and the
+    /// frequencies reported for the reference base.
+    reference: HashMap<(String, u64), ReferenceBase>,
     /// Alleles carrying the COMMON flag: of a site with several alternate
     /// alleles, only the most frequent one. Decided in `select`.
     pub common: HashSet<Lookup>,
@@ -64,6 +71,16 @@ impl Dbsnp {
             }
         }
         let alts: Vec<&str> = f[4].split(',').collect();
+        if f[3].len() == 1 && alts.iter().any(|alt| alt.len() == 1) {
+            let of_reference: Vec<(String, f64)> = reported
+                .iter()
+                .filter_map(|(dataset, values)| values.first().copied().flatten().map(|v| (dataset.clone(), v)))
+                .collect();
+            // Of several records at one position, the first is kept.
+            self.reference
+                .entry((contig.to_string(), pos))
+                .or_insert_with(|| (f[2].to_string(), of_reference));
+        }
         let lookup = |alt: &str| (contig.to_string(), trim(pos, f[3].as_bytes(), alt.as_bytes()));
         let flagged = f.get(7).is_some_and(|info| info.split(';').any(|x| x == "COMMON"));
         let mut alleles = Vec::new();
@@ -173,7 +190,22 @@ impl Dbsnp {
     /// The estimated counts of this allele in every used study that
     /// reports it, as (position among the used studies, counts).
     pub fn counts<'a>(&'a self, lookup: &Lookup) -> impl Iterator<Item = (usize, PopCount)> + 'a {
-        let reported = self.freqs.get(lookup);
+        self.estimated(self.freqs.get(lookup))
+    }
+
+    /// The same for the reference base at a position with a single-base
+    /// variant: dbSNP reports its frequency alongside the variant's.
+    pub fn reference_counts<'a>(&'a self, contig: &str, pos: u64) -> impl Iterator<Item = (usize, PopCount)> + 'a {
+        self.estimated(self.reference.get(&(contig.to_string(), pos)).map(|(_, reported)| reported))
+    }
+
+    /// The rsID of a single-base variant at this position, if dbSNP has one.
+    pub fn rsid_at(&self, contig: &str, pos: u64) -> Option<&str> {
+        self.reference.get(&(contig.to_string(), pos)).map(|(rsid, _)| rsid.as_str())
+    }
+
+    /// Reported frequencies as counts, for the studies in use.
+    fn estimated<'a>(&'a self, reported: Option<&'a Vec<(String, f64)>>) -> impl Iterator<Item = (usize, PopCount)> + 'a {
         self.used().enumerate().filter_map(move |(k, study)| {
             let (_, af) = reported?.iter().find(|(name, _)| name == &study.name)?;
             Some((k, PopCount::new((af * study.chromosomes as f64).round() as u32, study.chromosomes)))

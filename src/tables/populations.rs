@@ -7,7 +7,9 @@
 //!   record of it, with the dataset's quality measures;
 //! - `datasets.tsv`: one row per population of the run, saying who it is.
 //!
-//! A difference shared by several alleles is listed once.
+//! A difference shared by several alleles is listed once. The reference
+//! base at a variable position of a gene is listed in `populations.tsv`
+//! like a difference, with `query_variant` equal to `reference_bases`.
 
 use super::{num, or_dot, Table};
 use crate::catalogue;
@@ -17,7 +19,8 @@ use crate::population::{Group, Record};
 use crate::stats::PopCount;
 use crate::variant::Lookup;
 
-/// One difference from the reference, on the build it was judged on.
+/// One judged base (a difference from the reference, or the reference
+/// base at a variable position), on the build it was judged on.
 pub struct Site<'a> {
     pub build: &'a str,
     pub ev: &'a Evidence,

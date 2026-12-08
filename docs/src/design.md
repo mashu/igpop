@@ -125,7 +125,7 @@ own, and a check for circular imports is part of reviewing a change.
 | Tools | `dom`, `tsv`, `words` (every term and help text shown to the user) |
 | State | `state` (the run on display, and a small event channel), `engine` (messages to and from the worker) |
 | Data | `populations` (the three evidence tables), `score` (the curve), `names`, `mapping` |
-| Parts of the results | `variants`, `haplotype`, `alignment`, `limit`, `pages` |
+| Parts of the results | `variants`, `positions` (the grid of a gene), `haplotype`, `alignment`, `limit`, `pages` |
 | Pages | `files`, `check`, `name-editor`, `gene-list`, `progress`, `results` |
 | Start | `main` |
 | Apart | `worker` (runs the WebAssembly engine), `store` (downloads kept in the browser) |
@@ -133,7 +133,7 @@ own, and a check for circular imports is part of reviewing a change.
 The styles are split the same way, in `css/`: `tokens` (colours and
 sizes, light and dark), `base` (what every page shares), `frame`, then one
 file per page or part (`start`, `check`, `progress`, `results`, `allele`,
-`alignment`, `pages`). A colour that carries meaning is set once: a
+`alignment`, `positions`, `pages`). A colour that carries meaning is set once: a
 verdict class (`v-supported`) sets `--v`, a continental group
 (`a-east_asian`) sets `--ancestry`, and marks use those.
 

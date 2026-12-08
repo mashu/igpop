@@ -145,8 +145,10 @@ are still shown, as a ruler; they no longer decide anything.
 - **How often chance does as well.** `chance` is the share of all possible
   single-base changes in the genes of the run whose support is at least
   that of the variant.
-- **Per allele.** `min_score` is the lowest score among the allele's
-  variants: an allele is only as well supported as its weakest variant.
+- **Per allele.** `min_score` is the lowest score among the bases the
+  allele is judged by: its variants, and the reference bases it has where
+  another allele of its gene differs. An allele is only as well supported
+  as its weakest base.
   Scores of several variants are not multiplied, because variants on the
   same chromosome are inherited together and are not independent evidence.
 - **Insertions and deletions borrow the curve.** The two groups are

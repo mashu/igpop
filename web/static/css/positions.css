@@ -1,0 +1,97 @@
+/* The variable positions of a gene: alleles down, positions across, one
+   judged base in every cell. */
+
+/* ---- The line under the name of a gene ---- */
+.gene-positions { margin: -0.2rem 0 0.7rem; }
+.gene-positions > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.gene-positions > summary:hover, .gene-positions[open] > summary { color: var(--ink); }
+.gene-positions > .pos {
+  margin-top: 0.6rem;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* ---- The grid ---- */
+.pos .legend { margin-bottom: 0.6rem; }
+.pos .key .pos-cell { display: inline-grid; place-items: center; font-family: var(--mono); font-size: 0.78rem; }
+.pos-grid { overflow: auto; max-height: 30rem; max-width: 100%; }
+.pos-grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.positions {
+  width: auto;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+.positions th, .positions td { padding: 0; border: 0; text-transform: none; letter-spacing: 0; }
+.positions thead { position: sticky; top: 0; z-index: 2; }
+/* The head covers the rows that scroll under it, the gaps between its cells included. */
+.positions thead :is(th, td) { background: var(--surface); box-shadow: 0 0 0 2px var(--surface); }
+.positions :is(thead, tbody) th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 0.9rem 0 0.3rem;
+  background: var(--surface);
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.positions thead th:first-child { font-family: inherit; color: var(--muted); font-size: 0.92em; vertical-align: bottom; }
+.positions .aln-verdict { display: inline-block; margin-right: 0.45rem; }
+
+/* The rsID of a position, read upwards. */
+.pos-ids th:not(:first-child) {
+  vertical-align: bottom;
+  padding-bottom: 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pos-ids th:not(:first-child) > * { writing-mode: vertical-rl; transform: rotate(180deg); }
+.pos-ids th.over > * { color: var(--ink); font-weight: 700; }
+.pos-numbers td { text-align: center; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pos-reference :is(th, td) { color: var(--ink); font-weight: 600; }
+.positions .pos-reference td { box-shadow: inset 0 -1px 0 var(--line), 0 0 0 2px var(--surface); border-radius: 0; }
+
+/* One base. A difference is filled with the colour of its verdict, a
+   reference base tinted with it. */
+.pos-cell {
+  width: 1.65rem;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  text-align: center;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.pos-differs { background: var(--v); color: var(--surface); }
+.pos-same { background: color-mix(in srgb, var(--v) var(--tint), transparent); color: color-mix(in srgb, var(--v) 75%, var(--muted)); font-weight: 500; }
+.pos-deleted, .pos-other { color: var(--muted); font-weight: 400; }
+/* A verdict is never colour alone: a base that is not supported carries a mark. */
+.pos-cell:is(.v-inconclusive, .v-needs_confirmation, .v-not_assessed) { position: relative; }
+.pos-cell:is(.v-inconclusive, .v-needs_confirmation, .v-not_assessed)::after {
+  position: absolute;
+  top: -1px;
+  right: 2px;
+  font-size: 0.6rem;
+  line-height: 1.2;
+}
+.pos-cell.v-inconclusive::after { content: "?"; }
+.pos-cell.v-needs_confirmation::after { content: "!"; }
+.pos-cell.v-not_assessed::after { content: "–"; }
+.pos-same:is(.v-inconclusive, .v-needs_confirmation) { box-shadow: inset 0 0 0 2px var(--v); }
+td.pos-cell[data-row] { cursor: default; }
+td.pos-cell.over { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* The opened allele among the alleles of its gene. */
+.positions tr.current th { font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-radius: 4px; }
+.positions tbody:has(tr.current) tr:not(.current) th { color: var(--muted); }
+.pos-tip { max-width: min(38rem, calc(100vw - 16px)); gap: 0.5rem; }
+.pos-tip .tip-rows { grid-template-columns: minmax(8rem, 16rem) 5.5rem minmax(max-content, 1fr) max-content; }
