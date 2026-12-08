@@ -11,12 +11,15 @@
 //   names, mapping       the gene names of a file and what they are matched to
 //   progress             a run in progress
 //   variants, haplotype, alignment   the parts of an opened allele
-//   limit, pages         the verdict limit; the other tabs of the results
+//   choice               the final table: which alleles are in it
+//   limit, report, pages the verdict limit; the other tabs of the results
 //   results              the results page
+//   kept, analyses       results kept in the browser between visits
 //   name-editor, gene-list, check    the page before a run
 //   files                files given to the page
 //   main                 this file: wiring
 
+import { wireAnalyses } from './analyses.js?v=BUILD';
 import { checkFailed, renderCheck, wireCheck } from './check.js?v=BUILD';
 import { $, wireTabs } from './dom.js?v=BUILD';
 import { listen, startWorker } from './engine.js?v=BUILD';
@@ -81,6 +84,7 @@ wireCheck();
 wireGeneList();
 wireLimit();
 wireNameEditor();
+wireAnalyses();
 // The worker is started with the page, so the analysis module is loaded
 // and the stored data counted before the first file is dropped.
 startWorker();

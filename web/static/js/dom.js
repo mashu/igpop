@@ -54,6 +54,43 @@ export function hint(label, content) {
   return explain(el('button', { type: 'button', class: 'hint-button', 'aria-label': label, text: '?' }), content);
 }
 
+/** Makes `button` ask before it acts: the first click changes its words
+ *  to `question`, a second one within a few seconds does `action`. For
+ *  what cannot be undone. */
+export function confirming(button, question, action) {
+  const label = button.textContent;
+  let timer = null;
+  const settle = () => {
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = label;
+    button.classList.remove('asking');
+  };
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (timer) {
+      settle();
+      action();
+    } else {
+      button.textContent = question;
+      button.classList.add('asking');
+      timer = setTimeout(settle, 4000);
+    }
+  });
+  button.addEventListener('blur', settle);
+  return button;
+}
+
+/** Hand `text` to the user as a file called `name`. */
+export function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = el('a', { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function selectTab(id) {
   for (const tab of $(id).closest('[role=tablist]').querySelectorAll('[role=tab]')) {
     const selected = tab.id === id;

@@ -7,7 +7,7 @@ import { emit, state } from './state.js?v=BUILD';
 import { given } from './tsv.js?v=BUILD';
 import { pct, percent, scoreText } from './words.js?v=BUILD';
 
-const RUN_LIMIT = 2; // the limit the analysis itself is run with
+export const RUN_LIMIT = 2; // the limit the analysis itself is run with
 
 export const CONFIRM = 0.1;
 
@@ -35,7 +35,7 @@ function variantVerdict(v, limit) {
 /** Judge every base and allele again with another limit for
  *  "supported". Scores, haplotype checks and everything measured stay as
  *  they are; only the reading changes. */
-function applyLimit(limit) {
+export function applyLimit(limit) {
   state.limit = limit;
   const rerun = limit === RUN_LIMIT;
   for (const a of state.alleles) {
@@ -152,7 +152,8 @@ export function renderLimit() {
 export function wireLimit() {
   const move = (value) => {
     const limit = Math.min(100, Math.max(0, Math.round(10 * Number(value)) / 10));
-    if (!Number.isFinite(limit)) return renderLimit();
+    // The same limit again changes nothing: the page stays as it is.
+    if (!Number.isFinite(limit) || limit === state.limit) return renderLimit();
     applyLimit(limit);
     renderLimit();
     emit('verdicts');

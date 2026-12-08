@@ -22,10 +22,80 @@ inside your browser tab:
 | Allele list | One line per allele, grouped by gene: verdict, the reasons it did not pass in plain words, the haplotype check. Search and filters above. Under the name of each gene, one line says at how many variable positions its alleles are judged; it opens the grid of the gene. |
 | An opened allele | Every difference from the reference with its verdict, score and a frequency line: one mark per population, placed by the share of chromosomes that carry the base, from one in a million to all, with the 1% line. The `?` beside a column title explains the column. A difference at a position where the 1000 Genomes genotypes are less dependable carries the label "less reliable position"; pointing at it says which check failed. Below: the haplotype check as bars per superpopulation, and the alignment of the gene. In the alignment, pointing at a column highlights it and shows the position, the reference base, the base of the allele and, for a difference, its rsID, verdict and frequency. With the keyboard, the arrow keys jump between the differences of the allele. |
 | Score and checks | The calibration table as bars, and how the trusted alleles fared. |
-| Report | The run report. |
+| Final table | Above the list: how many alleles are in the final table, buttons that include or exclude the alleles shown, and its downloads. Every allele has a tick. |
+| Report | The run in the order to read it: what came out, which alleles to look at, and whether the result can be relied on. |
+| Files | Your final table, and every file of the run. |
 
 The page can also display results of the command-line program: drop the
 `.alleles.tsv` and `.variants.tsv` files (and any of the others) on it.
+
+## The final table
+
+The final table holds the alleles you keep. An allele is in it when it is
+`supported` or `matches_reference`, and out of it otherwise, until you
+decide differently:
+
+- **The tick before the name of an allele** puts it into the final table
+  or takes it out. An allele that is left out is shown struck through.
+- **Include / Exclude the alleles shown** do the same for every allele in
+  the list as it stands. Filter the list first: by a verdict tile, by a
+  bar of the chart of unsupported differences, by gene, by search or by
+  the filters. With nothing filtered the buttons act on all alleles.
+- **Back to the verdicts** forgets what was decided by hand.
+
+What you decide by hand stays when you move the limit; everything else
+follows the verdicts. The line above the list says how many alleles are in
+the table, how many of those shown, and how many were decided by hand.
+Under **More filters**, "Final table" lists only the included or only the
+left-out alleles.
+
+Three files can be downloaded from that line and from the Files tab:
+
+| File | Holds |
+|---|---|
+| `<name>.alleles.included.tsv` | The included alleles, with every column of `alleles.tsv`. |
+| `<name>.alleles.excluded.tsv` | The alleles that were left out, same columns. |
+| `<name>.alleles.included.fasta` | The sequences of the included alleles, as they were given. Offered when the analysis was run on this page, not for result files dropped on it. |
+
+`final.tsv` is still the table of the program: the alleles that pass by
+their verdict alone.
+
+## Analyses are kept in the browser
+
+Every result on display is kept in the browser's private storage for this
+site, on your computer: the tables of the run, the sequences it was given,
+the limit, and the final table as you left it. Nothing is uploaded.
+
+- **Your analyses** on the start page lists them, the one used last first,
+  each with its verdicts as a bar. Opening one shows it as it was left,
+  without running anything.
+- **New analysis**, on a result, goes back to the start page. The result
+  stays kept.
+- **Delete** removes an analysis for good. The button asks once more
+  before it does.
+
+An analysis takes a few megabytes. Private windows keep nothing, and
+clearing the site data of the browser removes the analyses with it. If the
+browser has no such storage, the page works as before and keeps nothing.
+
+## The Report tab
+
+The Report tab is read from top to bottom:
+
+1. **What came out.** One bar for the candidates and one for the trusted
+   alleles, in the colours of the verdicts. A part of a bar leads to those
+   alleles in the list.
+2. **Alleles to look at.** The alleles that did not pass, by verdict, the
+   candidates first. A name opens that allele with its evidence.
+3. **Can the result be relied on?** One card per question: were the
+   alleles placed on their genes, are all genes on the main build, were
+   the population data read, where the scores come from, do the trusted
+   alleles pass, were whole sequences found on single chromosomes. A card
+   with "!" is worth a look, one with a tick is as it should be, and one
+   with "i" is for information.
+4. **The report as text.** The report of the program, to download or to
+   read on the page. It is described in
+   [The run report and its checks](report.md).
 
 ## While it runs
 
@@ -192,7 +262,13 @@ its rsID, and each row is an allele, read in the direction of the gene.
 - **Pointing at a base** shows which datasets carry it, on how many of the
   chromosomes they examined, with its lowest plausible frequency and its
   score. For a reference base it also names the alleles that differ there.
-  With the keyboard, the arrow keys move from base to base.
+  The box goes when the pointer leaves the grid or the page is scrolled,
+  and it has a button to close it, for screens that are touched. With the
+  keyboard, the arrow keys move from base to base and Escape closes the
+  box.
+- **The grid is as tall as the screen allows.** A gene with many alleles
+  is shown whole where there is room, and scrolls under its heading where
+  there is not.
 
 The line that opens the grid under the name of a gene counts what was
 judged, for example "60 alleles judged at 15 variable positions: 900
@@ -237,17 +313,19 @@ on it in the alignment) shows:
 ## The score first, the limit as a setting
 
 The list of alleles shows search, gene and order; the remaining filters
-(trusted or candidate, haplotype, placement) are under **More filters**,
-and the limit described below under **Verdict settings**. Both fold away and
-say in their title what is set.
+(trusted or candidate, haplotype, placement, final table) are under **More
+filters**, and the limit described below under **Verdict settings**. Both
+fold away and say in their title what is set.
 
-**Unsupported differences per allele** shows the whole file from another
+**Unsupported differences per allele** is always on display, beside the
+filters. It shows the whole file from another
 side: how many alleles have no difference that fails by itself, how many
 have one, two, three and so on, coloured by the verdict of the allele.
 An allele that is inconclusive because of a single weak difference is a
 different case from one with four, and here the two are apart. The bars
 are switches: select one or more to list only those alleles, for example
-the ones with the most unsupported differences. The counts follow the
+the ones with the most unsupported differences, and use the buttons of the
+final table to include or exclude them together. The counts follow the
 limit under Verdict settings.
 
 Every allele shows its weakest score as a number with a dot on a

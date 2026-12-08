@@ -56,6 +56,13 @@ button { font: inherit; cursor: pointer; }
 .link[aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
 .ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0.45rem 1rem; }
 .ghost:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.link:disabled { color: var(--muted); cursor: default; opacity: 0.6; }
+.link:disabled:hover { border-color: var(--line); background: var(--surface); }
+/* What cannot be undone: quiet until it asks, then plainly a warning. */
+.danger { color: var(--confirm); }
+.ghost.danger { border-color: color-mix(in srgb, var(--confirm) 55%, transparent); }
+.danger:hover { border-color: var(--confirm); background: color-mix(in srgb, var(--confirm) 10%, transparent); }
+.danger.asking { background: var(--confirm); border-color: var(--confirm); color: var(--surface); }
 .primary {
   background: var(--accent);
   color: var(--accent-ink);

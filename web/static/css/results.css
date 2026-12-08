@@ -9,6 +9,11 @@
   margin-top: 2rem;
 }
 .results-head h2 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 0; }
+.results-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.kept-note { font-size: 0.85rem; color: var(--muted); cursor: help; }
+.kept-note::before { content: "✓ "; color: var(--supported); font-weight: 700; }
+.kept-note.failed { color: var(--confirm); cursor: default; }
+.kept-note.failed::before { content: "! "; color: var(--confirm); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
 .tile {
   position: relative;
@@ -89,13 +94,28 @@
 .facts b.hint-value { width: fit-content; }
 
 /* ---- Alleles by number of unsupported differences ---- */
-#fold-doubt[open] { order: 1; }
+.alleles-top { display: grid; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr); gap: 0.4rem 1.6rem; align-items: start; }
+.alleles-top:has(#doubt-panel[hidden]) { grid-template-columns: 1fr; }
+.alleles-controls .toolbar { margin-top: 0; }
+.alleles-controls .folds { display: grid; gap: 0.1rem; }
+@media (max-width: 900px) {
+  .alleles-top { grid-template-columns: 1fr; }
+}
+.summary-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem 0.8rem;
+}
+.summary-panel h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.summary-panel h3 span { font-weight: 500; color: var(--accent); }
+.summary-panel .legend { margin-bottom: 0.2rem; }
 .doubt-chart {
   display: flex;
   align-items: flex-end;
   gap: 6px;
   height: 9.5rem;
-  max-width: 30rem;
+  max-width: 34rem;
   border-bottom: 1px solid var(--line);
   margin-top: 0.3rem;
 }
@@ -136,7 +156,29 @@
 .doubt-bar[aria-pressed=true] .doubt-stack { outline: 2px solid var(--accent); outline-offset: 2px; }
 .doubt-bar[aria-pressed=true] .doubt-name { color: var(--ink); font-weight: 700; }
 .doubt-chart:has([aria-pressed=true]) .doubt-bar[aria-pressed=false] .doubt-stack { opacity: 0.35; }
-.doubt-axis { margin: 1.6rem 0 0.3rem; font-size: 0.8rem; max-width: 30rem; text-align: center; }
+.doubt-axis { margin: 1.6rem 0 0.3rem; font-size: 0.8rem; max-width: 34rem; text-align: center; }
+
+/* ---- The final table: its count, its buttons, its downloads ---- */
+.selection {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.2rem;
+  margin: 0.8rem 0 0.2rem;
+  padding: 0.6rem 0.9rem;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 12px;
+}
+.selection-count { margin: 0; font-size: 0.92rem; }
+.selection-count b { font-variant-numeric: tabular-nums; }
+.selection-count .hint { margin-left: 0.5rem; }
+.selection-actions, .selection-files { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.selection-files { margin-left: 0.6rem; padding-left: 1rem; border-left: 1px solid var(--line); font-size: 0.85rem; }
 
 /* ---- One allele in the list ---- */
 .gene h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.6rem 0 0.5rem; }
@@ -155,6 +197,11 @@
 .card[open] summary::after { transform: rotate(90deg); }
 .card summary:hover { background: color-mix(in srgb, var(--v) 6%, transparent); }
 .name { font-family: var(--mono); font-weight: 650; }
+/* The tick that puts an allele into the final table. */
+.row-tick { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
+.card.out { border-left-style: dashed; }
+.card.out > summary > :not(.row-tick) { opacity: 0.55; }
+.card.out .name { text-decoration: line-through; text-decoration-color: var(--muted); }
 .route { font-size: 0.8rem; color: var(--supported); }
 .reason { font-weight: 550; overflow-wrap: anywhere; }
 .pill.h-found_exact { color: var(--supported); border-color: color-mix(in srgb, var(--supported) 50%, transparent); }

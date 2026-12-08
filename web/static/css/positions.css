@@ -21,7 +21,9 @@
 /* ---- The grid ---- */
 .pos .legend { margin-bottom: 0.6rem; }
 .pos .key .pos-cell { display: inline-grid; place-items: center; font-family: var(--mono); font-size: 0.78rem; }
-.pos-grid { overflow: auto; max-height: 30rem; max-width: 100%; }
+/* As tall as the screen allows: a gene with many alleles is seen whole
+   where there is room, and scrolls under its head where there is not. */
+.pos-grid { overflow: auto; max-height: max(22rem, calc(100vh - 9rem)); max-width: 100%; }
 .pos-grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .positions {
   width: auto;
@@ -93,5 +95,22 @@ td.pos-cell.over { outline: 2px solid var(--ink); outline-offset: 1px; }
 /* The opened allele among the alleles of its gene. */
 .positions tr.current th { font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-radius: 4px; }
 .positions tbody:has(tr.current) tr:not(.current) th { color: var(--muted); }
-.pos-tip { max-width: min(38rem, calc(100vw - 16px)); gap: 0.5rem; }
+.pos-tip { max-width: min(38rem, calc(100vw - 16px)); gap: 0.5rem; padding-right: 2.4rem; }
+/* The explanation lets the pointer through to the grid; only its button takes it. */
+.tip-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.4rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+.tip-close:hover { color: var(--ink); border-color: var(--ink); }
 .pos-tip .tip-rows { grid-template-columns: minmax(8rem, 16rem) 5.5rem minmax(max-content, 1fr) max-content; }

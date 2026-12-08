@@ -1,0 +1,121 @@
+/* The report: what came out, what to look at, whether to rely on it. */
+
+.report-run { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.4rem; }
+.report-run .tag { text-transform: none; letter-spacing: 0; font-size: 0.8rem; padding: 0.1rem 0.5rem; }
+
+/* The steps are read in this order, so they are numbered. */
+.report { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.report-step {
+  counter-increment: step;
+  position: relative;
+  padding: 1.4rem 0 1.2rem 3.2rem;
+  border-top: 1px solid var(--line);
+}
+.report-step:first-child { border-top: 0; }
+.report-step::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1.35rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.report-step > h3 { margin: 0.15rem 0 0.2rem; font-size: 1.25rem; }
+.report-step > h3 + p { margin: 0 0 0.9rem; font-size: 0.9rem; }
+@media (max-width: 640px) {
+  .report-step { padding-left: 0; padding-top: 3.6rem; }
+}
+
+/* ---- Bars of parts ---- */
+.stack { display: flex; gap: 2px; height: 1.9rem; min-width: 0; }
+.seg {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  padding: 0 0.2rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--v, var(--grey));
+  color: var(--surface);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+button.seg { cursor: pointer; }
+button.seg:hover, button.seg:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.outcome { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 0.6rem 1rem; max-width: 52rem; margin-bottom: 0.7rem; }
+.outcome-name { display: grid; line-height: 1.2; }
+.outcome-name small { font-variant-numeric: tabular-nums; }
+/* The outcomes of the haplotype check. */
+.h-found_exact { --v: var(--supported); }
+.h-found_with_extra { --v: var(--inconclusive); }
+.h-not_found { --v: var(--confirm); }
+.h-incomplete { --v: var(--neutral); }
+.h-untestable { --v: var(--grey); }
+.swatch:is(.h-found_exact, .h-found_with_extra, .h-not_found, .h-incomplete, .h-untestable) { background: var(--v); }
+
+/* ---- Alleles to look at ---- */
+.look { margin: 0 0 1.1rem; padding-left: 0.9rem; border-left: 4px solid var(--v); }
+.look h4 { margin: 0; font-size: 1rem; }
+.look > p { margin: 0.2rem 0 0.5rem; font-size: 0.86rem; max-width: 60ch; }
+.look-alleles { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.allele-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.15rem 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--v) var(--tint), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--v) 35%, transparent);
+  border-radius: 6px;
+}
+.allele-chip:hover, .allele-chip:focus-visible { border-color: var(--v); background: color-mix(in srgb, var(--v) 26%, var(--surface)); }
+.allele-chip small { font-family: inherit; color: var(--muted); font-size: 0.72rem; }
+
+/* ---- The checks of the run ---- */
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 0.8rem; }
+.check {
+  --c: var(--neutral);
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--c);
+  border-radius: 12px;
+}
+.check-ok { --c: var(--supported); }
+.check-look { --c: var(--inconclusive); }
+.check h4 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+.check-mark {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--surface);
+  font-style: normal;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.check p { margin: 0; font-size: 0.9rem; }
+.check .legend { margin: 0; }
+.check .link { width: fit-content; }
+.check-list { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; font-size: 0.88rem; }
+.check-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.report-text > summary { font-size: 0.95rem; }
+.report-text .prose { margin-top: 0.6rem; }

@@ -125,20 +125,40 @@ own, and a check for circular imports is part of reviewing a change.
 | Tools | `dom`, `tsv`, `words` (every term and help text shown to the user) |
 | State | `state` (the run on display, and a small event channel), `engine` (messages to and from the worker) |
 | Data | `populations` (the three evidence tables), `score` (the curve), `names`, `mapping` |
-| Parts of the results | `variants`, `positions` (the grid of a gene), `haplotype`, `alignment`, `limit`, `pages` |
-| Pages | `files`, `check`, `name-editor`, `gene-list`, `progress`, `results` |
+| Parts of the results | `variants`, `positions` (the grid of a gene), `haplotype`, `alignment`, `choice` (the final table), `limit`, `report`, `pages` |
+| Pages | `files`, `check`, `name-editor`, `gene-list`, `progress`, `results`, `kept` and `analyses` (results kept between visits) |
 | Start | `main` |
 | Apart | `worker` (runs the WebAssembly engine), `store` (downloads kept in the browser) |
 
 The styles are split the same way, in `css/`: `tokens` (colours and
 sizes, light and dark), `base` (what every page shares), `frame`, then one
 file per page or part (`start`, `check`, `progress`, `results`, `allele`,
-`alignment`, `positions`, `pages`). A colour that carries meaning is set once: a
+`alignment`, `positions`, `pages`, `report`). A colour that carries meaning is set once: a
 verdict class (`v-supported`) sets `--v`, a continental group
 (`a-east_asian`) sets `--ancestry`, and marks use those.
 
 The page computes nothing about a verdict except when the user moves the
 limit, and then with the curve the engine wrote (`score_model.tsv`).
+
+Modules do not call the pages above them. A part that wants the list of
+alleles to show something says so on the channel of `state`
+(`show-allele`, `show-verdict`, `show-placement`), and `results` listens.
+
+### Shared conventions with immunediscover
+
+igpop is meant to become a step of immunediscover one day, so the page
+follows its conventions where the two overlap:
+
+- The final table is written as `alleles.included.tsv` and
+  `alleles.excluded.tsv`, the names `immunediscover table exclude` uses,
+  and both keep `allele_name` as their first column.
+- Analyses are kept in the same layout, `analyses/<id>/analysis.json`
+  with `files/<name>` beside it. igpop puts it under `igpop/`, because
+  both apps are served from the same site and share its storage.
+- A run is one call that takes its inputs as text and returns its files
+  as text (`run`). It opens no file itself and reaches the network only
+  through the transport its caller registers, so a subcommand can call it
+  as the page does.
 
 ## Where the time goes
 

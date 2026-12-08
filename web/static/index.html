@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/alignment.css?v=BUILD">
   <link rel="stylesheet" href="css/positions.css?v=BUILD">
   <link rel="stylesheet" href="css/pages.css?v=BUILD">
+  <link rel="stylesheet" href="css/report.css?v=BUILD">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -69,6 +70,12 @@
       </details>
 
       <p class="privacy muted">Runs in this browser tab. Your sequences are not uploaded. <span id="stored"></span></p>
+
+      <section id="kept" class="kept" hidden aria-labelledby="kept-title">
+        <h2 id="kept-title">Your analyses</h2>
+        <ul id="kept-list" class="kept-list"></ul>
+        <p id="kept-about" class="muted"></p>
+      </section>
     </section>
 
     <section id="check" class="panel" hidden>
@@ -162,7 +169,11 @@
     <section id="results" hidden>
       <div class="results-head">
         <h2 id="results-title" tabindex="-1">Results</h2>
-        <button type="button" class="ghost" data-restart>Analyse another file</button>
+        <div class="results-actions">
+          <span id="kept-note" class="kept-note" hidden></span>
+          <button type="button" class="ghost danger" id="delete-analysis" hidden>Delete this analysis</button>
+          <button type="button" class="ghost" data-restart>New analysis</button>
+        </div>
       </div>
       <p id="results-sub" class="muted"></p>
       <div id="tiles" class="tiles" role="group" aria-label="Filter by verdict"></div>
@@ -177,6 +188,12 @@
       </div>
 
       <div id="view-alleles" role="tabpanel" aria-labelledby="tab-alleles">
+        <div class="alleles-top">
+        <section class="summary-panel" id="doubt-panel" aria-labelledby="doubt-title">
+          <h3 id="doubt-title">Unsupported differences per allele<span id="doubt-state"></span></h3>
+          <div id="doubt"></div>
+        </section>
+        <div class="alleles-controls">
         <div class="toolbar">
           <label class="search">Search
             <input id="f-search" type="search" placeholder="allele, gene or rsID">
@@ -209,11 +226,14 @@
               <label>Placement
                 <select id="f-place"><option value="">any</option></select>
               </label>
+              <label>Final table
+                <select id="f-incl">
+                  <option value="">included or not</option>
+                  <option value="in">included</option>
+                  <option value="out">left out</option>
+                </select>
+              </label>
             </div>
-          </details>
-          <details class="fold" id="fold-doubt">
-            <summary>Unsupported differences per allele<span id="fold-doubt-state"></span></summary>
-            <div id="doubt"></div>
           </details>
           <details class="fold" id="fold-reading">
             <summary>Verdict settings<span id="fold-reading-state"></span></summary>
@@ -234,12 +254,15 @@
             </div>
           </details>
         </div>
-        <p id="count" class="muted" aria-live="polite"></p>
+        </div>
+        </div>
+        <div id="selection" class="selection"></div>
+        <p id="count" class="sr" aria-live="polite"></p>
         <div id="alleles"></div>
       </div>
       <div id="view-data" role="tabpanel" aria-labelledby="tab-data" hidden></div>
       <div id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden></div>
-      <div id="view-report" role="tabpanel" aria-labelledby="tab-report" hidden class="prose"></div>
+      <div id="view-report" role="tabpanel" aria-labelledby="tab-report" hidden></div>
       <div id="view-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
     </section>
   </main>

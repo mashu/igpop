@@ -54,7 +54,7 @@ export const ROUTES = {
 
 export const FILE_NOTES = {
   'report.md': 'Results and checks in words',
-  'final.tsv': 'Alleles that passed',
+  'final.tsv': 'Alleles that pass by their verdict alone',
   'alleles.tsv': 'Every allele: verdict, reasons, haplotype check',
   'variants.tsv': 'Every difference with all population evidence',
   'positions.tsv': 'Every allele at every variable position of its gene: its difference, or the reference base it has there',
@@ -66,6 +66,12 @@ export const FILE_NOTES = {
   'populations.tsv': 'Every count behind the verdicts: one row per judged base and population',
   'site_quality.tsv': 'How far each dataset\u2019s counts can be trusted at each difference',
   'datasets.tsv': 'The populations of the run: who they are and how many chromosomes',
+};
+
+export const SELECTION_NOTES = {
+  'alleles.included.tsv': 'The alleles in your final table, with everything alleles.tsv holds',
+  'alleles.included.fasta': 'Their sequences',
+  'alleles.excluded.tsv': 'The alleles you left out',
 };
 
 export const sortGenes = (a, b) => a.localeCompare(b, 'en', { numeric: true });
