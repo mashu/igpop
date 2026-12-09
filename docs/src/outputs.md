@@ -20,7 +20,7 @@ applicable or not available"; `-` in `evidence` means "no record".
 | `score_points.tsv` | — | with `--score-points`: every point the curve was fitted to |
 | `haplotype_calibration.tsv` | number of chromosomes | what a found haplotype is worth |
 | `alignments.tsv`, `alignments.txt` | allele | where it was placed |
-| `other_genes.tsv`, `other_genes.txt` | allele | written when alleles fit another gene: the alleles of both genes, on both |
+| `other_genes.tsv`, `other_genes.txt` | allele | alleles that fit another gene, or could not be placed: what comes out on that gene |
 
 A difference is identified everywhere by the same five columns: `build`,
 `contig`, `genome_pos`, `reference_bases`, `query_variant`. Use them to
@@ -229,25 +229,41 @@ the same count can differ several hundred-fold in score
 
 ## `<prefix>.other_genes.tsv` and `<prefix>.other_genes.txt`
 
-Written when at least one allele fits another gene at least as well as
-the one it is placed on (`ambiguous_locus`), or is placed away from the
-gene of its name. Such genes are near-identical copies. The table holds
-every allele of the two genes, each placed on the other gene as well, so
-that the two genes can be compared as wholes; a gene in question with
-several others is paired with the one most of its alleles point to.
+The table has rows for two kinds of alleles; without any it holds only
+its header, and the text file is not written.
+
+**Genes that cannot be told apart.** When at least one allele fits
+another gene at least as well as the one it is placed on
+(`ambiguous_locus`), or is placed away from the gene of its name, the two
+genes are near-identical copies. The table holds every allele of the two
+genes, each placed on the other gene as well, so that the two genes can
+be compared as wholes; a gene in question with several others is paired
+with the one most of its alleles point to.
+
+**Alleles without a place.** An allele too different from the gene of its
+name (`low_identity`) is placed on the gene that fits it better, and an
+allele of a gene the list does not have (`no_coordinates`) on the gene of
+the list that fits it best. It gets a row if it is not too different from
+that gene as well. Such an allele brings no companions: the other alleles
+of the two genes are not listed for it.
 
 On the other gene an allele is judged by its own differences and by its
 whole sequence on phased chromosomes. The reference bases it would be
 judged by there, and the new fit of the score, come only with a run that
-places it there (`--remap`, or an alias table).
+places it there (`--remap`, or an alias table). `--remap` also places the
+alleles without a place that have a row here.
 
 | Column | Meaning |
 |---|---|
 | `allele_name`, `gene` | The allele and the gene it is placed on. |
 | `other_gene` | The gene it is compared with. |
 | `fits` | `other_gene_better`, `equally` or `own_gene_better`: by alignment score. The first two are the alleles in question; `--remap` moves the first. |
+| `locus_status`, `other_locus_status` | How the allele was placed on its gene (`ok`, `ambiguous_locus`, `low_identity`, `no_coordinates`) and on the other gene. |
 | `alignment_score`, `identity`, `n_variants`, `unsupported`, `min_score`, `verdict`, `supported_by`, `hap_status`, `hap_exact`, `variants_str` | On the gene it is placed on: alignment score and identity, number of differences, how many of them are not supported, the lowest score among them, the verdict, the haplotype check and the chromosomes with exactly its sequence, and the differences. |
 | `other_...` | The same columns on the other gene. |
+
+An allele of a gene the list does not have has `.` for the alignment score
+and identity on its own gene.
 
 `other_genes.txt` has two kinds of blocks, each read base under base in
 the direction of the gene, with `-` where a row has no base.
@@ -261,7 +277,8 @@ the direction of the gene, with `-` where a row has no base.
 - `>allele<TAB>gene<TAB>other_gene<TAB>n<TAB>m`, followed by three rows:
   the reference of its gene, the allele as it was given, the reference of
   the other gene. `n` and `m` are the numbers of bases of the two genes
-  that lie before the first base of their rows.
+  that lie before the first base of their rows. For an allele of a gene
+  the list does not have, the first row is `-` throughout.
 
 ## `<prefix>.score_model.tsv`
 

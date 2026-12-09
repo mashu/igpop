@@ -471,6 +471,18 @@ The label "Fits ... too" in the row of an allele leads here.
   can be compared. Results opened from files cannot be run again; the
   command line does the same for all alleles with `--remap`.
 
+**Alleles without a place.** An allele that could not be placed on the
+gene of its name, because it is too different from that gene or because
+the gene is not in the list, is listed in the first table of the tab. The
+table says why it was not placed and, where a gene of the list fits its
+sequence, which gene that is and what would come out there: how much of
+the sequence is identical to that gene, its differences, their weakest
+score, the verdict and the phased chromosomes with exactly its sequence.
+The button under "Place on" marks it like any other allele, and "Mark the
+N that fit another gene better" includes these alleles. An allele that
+fits no gene of the list well enough stays listed, without a button. In
+the list of alleles, the label "Fits ... instead" leads here.
+
 An analysis kept in the browser by an earlier version has no such
 comparison. The tab then says so and offers to run the analysis again,
 which is quick because the population data are kept.

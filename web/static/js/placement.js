@@ -6,6 +6,10 @@
 // positions where the genes differ, and what would change if it were
 // placed on the other one. Alleles can be marked to be placed elsewhere,
 // and the analysis run again with them there.
+//
+// An allele without a place (too different from the gene of its name, or
+// of a gene the list does not have) is shown on the gene its sequence
+// fits best, in a table of its own, and can be placed there the same way.
 
 import { $, el, hint, keepWidth, plural, selectTab } from './dom.js?v=BUILD';
 import { aliasText } from './names.js?v=BUILD';
@@ -19,16 +23,24 @@ import { VERDICTS, scoreText, sortGenes } from './words.js?v=BUILD';
 let others = new Map();
 // The references of two genes under each other, by `first|second`.
 let references = new Map();
+// Did the run look for a gene for the alleles it could not place? Results
+// of an earlier version compared only alleles that fit two genes.
+let lostCompared = false;
 const moves = new Map();
 // The alleles whose three rows are on display.
 const unfolded = new Set();
+
+/** Could the run not place this allele on the gene of its name? */
+const lost = (allele) => allele.locus_status === 'low_identity' || allele.locus_status === 'no_coordinates';
 
 /** Read the comparison of a run; without one the tab is not offered. */
 export function loadPlacement(files) {
   others = new Map();
   moves.clear();
   unfolded.clear();
-  for (const row of files['other_genes.tsv'] ? parseTSV(files['other_genes.tsv']) : []) others.set(row.allele_name, row);
+  const table = files['other_genes.tsv'] || '';
+  lostCompared = table.split('\n', 1)[0].split('\t').includes('locus_status');
+  for (const row of table ? parseTSV(table) : []) others.set(row.allele_name, row);
   references = new Map();
   const lines = (files['other_genes.txt'] || '').split('\n');
   lines.forEach((line, at) => {
@@ -41,41 +53,61 @@ export function loadPlacement(files) {
     const row = others.get(name);
     if (row) row.linked = { own: lines[at + 1] || '', allele: lines[at + 2] || '', other: lines[at + 3] || '', offsets: [Number(first), Number(second)] };
   });
-  // Alleles that fit another gene, and no comparison: the results are
-  // those of an earlier version, which made none.
-  const earlier = !others.size && state.alleles.some((allele) => allele.locus_status === 'ambiguous_locus');
-  $('tab-placement').hidden = !others.size && !earlier;
-  if (others.size) renderPlacement();
-  else if (earlier) {
-    const fits = state.alleles.filter((allele) => allele.locus_status === 'ambiguous_locus').length;
+  const fits = state.alleles.filter((allele) => allele.locus_status === 'ambiguous_locus').length;
+  const without = state.alleles.filter(lost).length;
+  // Such alleles, and no comparison: the results are those of an earlier
+  // version, which made none.
+  const earlier = !table && fits + without > 0;
+  $('tab-placement').hidden = !others.size && !without && !earlier;
+  if (earlier) {
+    const said = [
+      fits ? `${plural(fits, 'allele')} fit${fits === 1 ? 's' : ''} another gene at least as well as ${fits === 1 ? 'its' : 'their'} own` : null,
+      without ? `${plural(without, 'allele')} could not be placed on the gene of ${without === 1 ? 'its' : 'their'} name` : null,
+    ].filter(Boolean).join(', and ');
     $('view-placement').replaceChildren(el('div', { class: 'panel earlier' },
-      el('p', {}, el('b', { text: `${plural(fits, 'allele')} fit${fits === 1 ? 's' : ''} another gene at least as well as ${fits === 1 ? 'its' : 'their'} own. ` }),
-        'These results were made by an earlier version of igpop, which did not yet compare such alleles on both genes.'),
+      el('p', {}, el('b', { text: `${said}. ` }),
+        'These results were made by an earlier version of igpop, which did not yet compare such alleles with other genes.'),
       canRunAgain()
-        ? el('p', {}, 'Run the analysis again to see the two genes side by side and to place alleles on the other gene. The population data are kept in this browser, so it takes far less time than the first run. ',
+        ? el('p', {}, 'Run the analysis again to see them on the gene they fit and to place them there. The population data are kept in this browser, so it takes far less time than the first run. ',
           el('button', { type: 'button', class: 'primary', id: 'earlier-run', text: 'Run again', onclick: () => runAgain() }))
         : el('p', { class: 'muted', text: 'They were opened from files, so the page cannot run them again: analyse the FASTA file again, here or on the command line.' })));
-  } else $('view-placement').replaceChildren();
+  } else if (others.size || without) renderPlacement();
+  else $('view-placement').replaceChildren();
+}
+
+/** How the run laid an allele on its gene: its row of alignments.tsv. */
+export function placementOf(name) {
+  if (!state.placements) state.placements = new Map((state.files['alignments.tsv'] ? parseTSV(state.files['alignments.tsv']) : []).map((row) => [row.allele, row]));
+  return state.placements.get(name);
 }
 
 /** Is the gene of this allele in question, and with which gene? */
 export const otherGene = (name) => {
   const row = others.get(name);
-  return row && row.fits !== 'own_gene_better' ? row.other_gene : null;
+  return row && inQuestion(row) ? row.other_gene : null;
 };
 
-const inQuestion = (row) => row.fits !== 'own_gene_better';
+/** The gene an allele without a place fits, if the run found one. */
+export const fittingGene = (name) => {
+  const row = others.get(name);
+  return row && lost(row) ? row.other_gene : null;
+};
+
+// A row of the comparison has `locus_status` since alleles without a
+// place are compared too; they belong to no pair of genes.
+const inQuestion = (row) => !lost(row) && row.fits !== 'own_gene_better';
 
 /** What would come out for an allele on the other gene, in a sentence;
  *  null if its gene is not in question. */
 export function otherWords(name) {
   const row = others.get(name);
-  if (!row || !inQuestion(row)) return null;
+  if (!row || !(inQuestion(row) || lost(row))) return null;
   const differences = Number(row.other_n_variants);
+  const here = lost(row) ? '' : ` (here ${row.n_variants})`;
   const verdict = (VERDICTS[row.other_verdict] || { label: row.other_verdict }).label.toLowerCase();
   const found = given(row.other_hap_exact) && Number(row.other_hap_exact) > 0 ? `, and its whole sequence is on ${plural(Number(row.other_hap_exact), 'phased chromosome')} there` : '';
   return differences
-    ? `Placed on ${row.other_gene} it has ${plural(differences, 'difference')} (here ${row.n_variants}), ${row.other_unsupported} of them not supported${found}: judged by these it would be ${verdict}.`
+    ? `Placed on ${row.other_gene} it has ${plural(differences, 'difference')}${here}, ${row.other_unsupported} of them not supported${found}: judged by these it would be ${verdict}.`
     : `Placed on ${row.other_gene} it is identical to the reference${found}.`;
 }
 
@@ -84,6 +116,7 @@ export function otherWords(name) {
 function pairs() {
   const found = new Map();
   for (const row of others.values()) {
+    if (lost(row)) continue;
     // In the order the run laid the two references under each other.
     const [first, second] = references.has(`${row.other_gene}|${row.gene}`) ? [row.other_gene, row.gene] : references.has(`${row.gene}|${row.other_gene}`) ? [row.gene, row.other_gene] : [row.gene, row.other_gene].sort(sortGenes);
     const key = `${first}|${second}`;
@@ -205,14 +238,103 @@ function linkedRows(row) {
   }
   const count = (reference) => [...reference].filter((ch, c) => ch !== allele[c]).length;
   const line = (label, content, cls = '') => el('div', { class: `under-line ${cls}` }, el('span', { class: 'under-name', text: label }), el('span', { class: 'under-seq' }, content));
+  // An allele of a gene the list does not have has no reference of its own.
+  const alone = !/[^-]/.test(own);
   return el('div', { class: 'under' },
-    el('p', { class: 'muted' }, `${row.allele_name} between the references of the two genes, base under base. It differs from ${row.gene} at ${plural(count(own), 'place')} and from ${row.other_gene} at ${plural(count(other), 'place')}; these are marked. `,
+    el('p', { class: 'muted' }, alone
+      ? `${row.allele_name} under the reference of ${row.other_gene}, base under base. ${count(other) ? `It differs from it at ${plural(count(other), 'place')}; these are marked.` : 'The two are identical.'} `
+      : `${row.allele_name} between the references of the two genes, base under base. It differs from ${row.gene} at ${plural(count(own), 'place')} and from ${row.other_gene} at ${plural(count(other), 'place')}; these are marked. `,
       el('button', { type: 'button', class: 'link', text: `Show it among the alleles of ${row.gene}`, onclick: () => emit('show-allele', row.allele_name) })),
-    el('div', { class: 'under-rows', tabindex: '0', role: 'group', 'aria-label': `${row.allele_name} under the references of ${row.gene} and ${row.other_gene}` },
+    el('div', { class: 'under-rows', tabindex: '0', role: 'group', 'aria-label': alone ? `${row.allele_name} under the reference of ${row.other_gene}` : `${row.allele_name} under the references of ${row.gene} and ${row.other_gene}` },
       line('base of the allele', ruler.padEnd(allele.length, ' '), 'under-ruler'),
-      line(row.gene, marked(own, row.gene === row.pairFirst ? 'like-first' : 'like-second')),
+      alone ? null : line(row.gene, marked(own, row.gene === row.pairFirst ? 'like-first' : 'like-second')),
       line(row.allele_name, allele, 'under-allele'),
       line(row.other_gene, marked(other, row.other_gene === row.pairFirst ? 'like-first' : 'like-second'))));
+}
+
+/** The button that marks an allele to be placed on its other gene. */
+function moveButton(row) {
+  const target = moves.get(row.allele_name);
+  const move = el('button', { type: 'button', class: `ghost move${target ? ' chosen' : ''}`, 'aria-pressed': String(Boolean(target)), disabled: canRunAgain() ? null : '',
+    title: canRunAgain() ? '' : 'These results cannot be run again here: the page does not have their sequences.', text: target ? `${row.other_gene} ✓` : row.other_gene });
+  move.addEventListener('click', () => {
+    if (moves.has(row.allele_name)) moves.delete(row.allele_name); else moves.set(row.allele_name, row.other_gene);
+    renderPlacement();
+  });
+  return move;
+}
+
+/** The name of an allele as a button that shows and hides `detail`, the
+ *  row with the allele under its references. */
+function nameButton(row, detail) {
+  const name = el('button', { type: 'button', class: 'pair-name', 'aria-expanded': String(unfolded.has(row.allele_name)), title: 'Show the allele under the reference, base under base', text: row.allele_name });
+  name.addEventListener('click', () => {
+    if (unfolded.has(row.allele_name)) unfolded.delete(row.allele_name); else unfolded.add(row.allele_name);
+    const shown = unfolded.has(row.allele_name);
+    name.setAttribute('aria-expanded', String(shown));
+    detail.hidden = !shown;
+    if (shown && !detail.firstChild.childElementCount && row.linked) detail.firstChild.append(linkedRows(row));
+  });
+  return name;
+}
+
+const detailRow = (row, columns) => el('tr', { class: 'pair-detail', hidden: !unfolded.has(row.allele_name) }, el('td', { colspan: columns }, unfolded.has(row.allele_name) && row.linked ? linkedRows(row) : null));
+
+const percent = (cell) => (given(cell) ? `${(100 * Number(cell)).toFixed(1)}%` : '–');
+const chromosomes = (cell) => (given(cell) ? Number(cell).toLocaleString('en') : '–');
+
+/** The alleles the run could not place on the gene of their name, each
+ *  with the gene its sequence fits and what would come out there. */
+function lostSection() {
+  const alleles = state.alleles.filter(lost).sort((x, y) => sortGenes(x.allele_name, y.allele_name));
+  if (!alleles.length) return null;
+  const fitting = alleles.filter((allele) => others.has(allele.allele_name)).length;
+  const head = el('thead', {}, el('tr', {},
+    el('th', { scope: 'col', text: 'Allele' }),
+    el('th', { scope: 'col', text: 'Not placed because' }),
+    el('th', { scope: 'col', text: 'Place on' }),
+    el('th', { scope: 'col', title: 'How much of the sequence is identical to that gene', text: 'Identical' }),
+    el('th', { scope: 'col' }, 'Differences', hint('What these columns mean', el('span', { class: 'help-text' },
+      el('span', { text: 'The columns from here on say what would come out for the allele on the gene its sequence fits: its differences from that gene, the lowest score among them, the verdict they would give, and how many phased chromosomes carry exactly this sequence there.' }),
+      el('span', { text: 'The run that places it there also judges it by the reference bases at the variable positions of that gene, and fits the score again, so a verdict can still come out differently.' })))),
+    el('th', { scope: 'col', text: 'Weakest score' }),
+    el('th', { scope: 'col', text: 'Verdict' }),
+    el('th', { scope: 'col', title: 'Phased chromosomes that carry exactly this sequence', text: 'On chromosomes' })));
+  const body = el('tbody', {});
+  for (const allele of alleles) {
+    const row = others.get(allele.allele_name);
+    const at = placementOf(allele.allele_name);
+    const why = allele.locus_status === 'no_coordinates'
+      ? `${allele.gene} is not in the gene list`
+      : at && given(at.identity) ? `only ${percent(at.identity)} identical to ${allele.gene}` : `too different from ${allele.gene}`;
+    if (!row) {
+      body.append(el('tr', { class: 'pair-row lost-row', 'data-allele': allele.allele_name },
+        el('th', { scope: 'row' }, el('span', { class: 'lost-name', text: allele.allele_name })),
+        el('td', { text: why }),
+        el('td', { colspan: 6, class: 'muted', text: lostCompared ? 'no gene of the list fits this sequence well enough to place it' : 'not compared with other genes by the version of igpop that made these results' })));
+      continue;
+    }
+    row.pairFirst = row.gene;
+    const detail = detailRow(row, 8);
+    body.append(el('tr', { class: `pair-row open-question lost-row${moves.has(row.allele_name) ? ' moving' : ''}`, 'data-allele': row.allele_name },
+      el('th', { scope: 'row' }, nameButton(row, detail)),
+      el('td', { text: why }),
+      el('td', {}, moveButton(row)),
+      el('td', { text: percent(row.other_identity) }),
+      el('td', { title: `${row.other_unsupported} of them not supported`, text: row.other_n_variants }),
+      el('td', { text: scoreOf(row.other_min_score) }),
+      el('td', {}, verdictMark(row.other_verdict)),
+      el('td', { text: chromosomes(row.other_hap_exact) })), detail);
+  }
+  const said = fitting === alleles.length
+    ? `${alleles.length === 1 ? 'its sequence fits' : 'the sequence of each fits'} a gene of the list`
+    : fitting ? `${fitting} of them fit${fitting === 1 ? 's' : ''} a gene of the list` : 'none of them fits a gene of the list';
+  return el('section', { class: 'gene pair lost', id: 'lost' },
+    el('header', {}, el('h3', { text: 'Alleles without a place' }),
+      el('p', { class: 'muted', text: `${plural(alleles.length, 'allele')} could not be placed on the gene of ${alleles.length === 1 ? 'its' : 'their'} name · ${said}` })),
+    !lostCompared && canRunAgain() ? el('p', { class: 'muted' }, 'These results were made by an earlier version of igpop, which did not look for the gene such alleles fit. ',
+      el('button', { type: 'button', class: 'link', text: 'Run again to see it', onclick: () => runAgain() })) : null,
+    keepWidth(el('div', { class: 'scroll' }, el('table', { class: 'pair-table lost-table' }, head, body))));
 }
 
 function fitWords(row) {
@@ -251,17 +373,11 @@ function pairSection(pair) {
   for (const row of pair.rows) {
     row.pairFirst = pair.first;
     const target = moves.get(row.allele_name);
-    const name = el('button', { type: 'button', class: 'pair-name', 'aria-expanded': String(unfolded.has(row.allele_name)), title: 'Show the allele under the references of both genes', text: row.allele_name });
-    const move = el('button', { type: 'button', class: `ghost move${target ? ' chosen' : ''}`, 'aria-pressed': String(Boolean(target)), disabled: canRunAgain() ? null : '',
-      title: canRunAgain() ? '' : 'These results cannot be run again here: the page does not have their sequences.', text: target ? `${row.other_gene} ✓` : row.other_gene });
-    move.addEventListener('click', () => {
-      if (moves.has(row.allele_name)) moves.delete(row.allele_name); else moves.set(row.allele_name, row.other_gene);
-      renderPlacement();
-    });
+    const detail = detailRow(row, 8 + Math.max(1, pair.columns.length));
     const line = el('tr', { class: `pair-row${inQuestion(row) ? ' open-question' : ''}${target ? ' moving' : ''}`, 'data-allele': row.allele_name },
-      el('th', { scope: 'row' }, name),
+      el('th', { scope: 'row' }, nameButton(row, detail)),
       el('td', {}, el('b', { class: `like like-${row.gene === pair.first ? 'first' : 'second'} gene-chip`, text: row.gene })),
-      el('td', {}, move),
+      el('td', {}, moveButton(row)),
       el('td', {}, fitWords(row)),
       pair.columns.length ? pair.columns.map((column) => {
         const base = column.of.get(row.allele_name);
@@ -272,15 +388,7 @@ function pairSection(pair) {
       el('td', {}, both(row.n_variants, row.other_n_variants, `${row.unsupported} not supported on ${row.gene}, ${row.other_unsupported} on ${row.other_gene}`)),
       el('td', {}, both(scoreOf(row.min_score), scoreOf(row.other_min_score))),
       el('td', { class: row.verdict !== row.other_verdict && inQuestion(row) ? 'changes' : '' }, verdictMark(row.verdict), el('i', { 'aria-hidden': 'true', text: ' → ' }), verdictMark(row.other_verdict)),
-      el('td', {}, both(given(row.hap_exact) ? Number(row.hap_exact).toLocaleString('en') : '–', given(row.other_hap_exact) ? Number(row.other_hap_exact).toLocaleString('en') : '–')));
-    const detail = el('tr', { class: 'pair-detail', hidden: !unfolded.has(row.allele_name) }, el('td', { colspan: 8 + Math.max(1, pair.columns.length) }, unfolded.has(row.allele_name) && row.linked ? linkedRows(row) : null));
-    name.addEventListener('click', () => {
-      if (unfolded.has(row.allele_name)) unfolded.delete(row.allele_name); else unfolded.add(row.allele_name);
-      const shown = unfolded.has(row.allele_name);
-      name.setAttribute('aria-expanded', String(shown));
-      detail.hidden = !shown;
-      if (shown && !detail.firstChild.childElementCount && row.linked) detail.firstChild.append(linkedRows(row));
-    });
+      el('td', {}, both(chromosomes(row.hap_exact), chromosomes(row.other_hap_exact))));
     body.append(line, detail);
   }
   const better = open.filter((row) => row.fits === 'other_gene_better');
@@ -305,13 +413,18 @@ const aliasLines = () => [...moves].map(([name, gene]) => `${name}\t${gene}`).jo
 export function renderPlacement() {
   const all = pairs();
   const open = [...others.values()].filter(inQuestion);
-  const better = open.filter((row) => row.fits === 'other_gene_better');
+  const without = state.alleles.filter(lost);
+  // What can be marked at once: the alleles that fit another gene better
+  // than their own, and those without a place that fit a gene.
+  const better = [...others.values()].filter((row) => lost(row) || (inQuestion(row) && row.fits === 'other_gene_better'));
+  const betterOpen = open.filter((row) => row.fits === 'other_gene_better').length;
+  const fitting = without.filter((allele) => others.has(allele.allele_name)).length;
   const can = canRunAgain();
   const bar = el('div', { class: 'selection place-bar' },
     el('p', { class: 'selection-count' },
       el('b', { text: plural(moves.size, 'allele') }), ' marked to be placed on another gene',
       hint('How this works', el('span', { class: 'help-text' },
-        el('span', { text: 'An allele is placed on the gene of its name. Where two genes are near-identical copies, the name can be wrong: the sequence then fits the other gene better, and its differences are judged against the wrong reference.' }),
+        el('span', { text: 'An allele is placed on the gene of its name. Where two genes are near-identical copies, the name can be wrong: the sequence then fits the other gene better, and its differences are judged against the wrong reference. With a wrong or unknown name, an allele may not be placed at all.' }),
         el('span', { text: 'Mark alleles with the button in its row, or all that fit another gene better at once, and run again. The alleles of both genes are then judged together as they are newly placed, which can change the verdicts of their companions too.' }),
         el('span', { text: 'The new run is kept as an analysis of its own, so the two can be compared. On the command line, --remap places every allele on the gene it fits better.' })))),
     el('div', { class: 'selection-actions' },
@@ -321,16 +434,23 @@ export function renderPlacement() {
       el('button', { type: 'button', class: 'primary', id: 'place-run', disabled: can && moves.size ? null : '', text: moves.size ? `Run again with ${plural(moves.size, 'allele')} placed there` : 'Run again',
         onclick: () => runAgain({ aliases: [state.job ? state.job.aliases || '' : aliasText(), aliasLines()].join('\n') }) })),
     can ? null : el('p', { class: 'muted', text: 'These results were opened from files, so the page cannot run them again. On the command line, --remap places every allele on the gene it fits better.' }));
+  const lead = [
+    open.length ? `${plural(open.length, 'allele')} fit${open.length === 1 ? 's' : ''} another gene at least as well as the gene ${open.length === 1 ? 'it is' : 'they are'} placed on${betterOpen ? `, ${betterOpen} of them better` : ''}. Each table of two genes sets them side by side, with every allele of both: which gene an allele looks like where the two differ, and what would change on the other gene.` : null,
+    without.length ? `${plural(without.length, 'allele')} could not be placed on the gene of ${without.length === 1 ? 'its' : 'their'} name: the first table says why${fitting ? `, and shows ${fitting < without.length ? `for ${fitting} of them ` : ''}the gene the sequence fits and what would come out there` : ''}.` : null,
+  ].filter(Boolean).join(' ');
   $('view-placement').replaceChildren(
-    el('p', { class: 'lead', text: `${plural(open.length, 'allele')} fit${open.length === 1 ? 's' : ''} another gene at least as well as the gene ${open.length === 1 ? 'it is' : 'they are'} placed on${better.length ? `, ${better.length} of them better` : ''}. Each table sets two such genes side by side, with every allele of both: which gene an allele looks like where the two differ, and what would change on the other gene.` }),
-    bar,
+    el('p', { class: 'lead', text: lead }),
+    others.size ? bar : null,
+    lostSection(),
     ...all.map(pairSection));
 }
 
-/** Show the pair of an allele, with the allele in view. */
+/** Show an allele in this tab: in the table of its two genes, or among
+ *  the alleles without a place. */
 export function showPair(name) {
-  if (!others.has(name)) return;
-  unfolded.add(name);
+  const here = state.alleles.find((allele) => allele.allele_name === name);
+  if (!others.has(name) && !(here && lost(here))) return;
+  if (others.has(name)) unfolded.add(name);
   renderPlacement();
   selectTab('tab-placement');
   const row = [...$('view-placement').querySelectorAll('tr.pair-row')].find((r) => r.dataset.allele === name);

@@ -66,7 +66,7 @@ export const FILE_NOTES = {
   'populations.tsv': 'Every count behind the verdicts: one row per judged base and population',
   'site_quality.tsv': 'How far each dataset\u2019s counts can be trusted at each difference',
   'datasets.tsv': 'The populations of the run: who they are and how many chromosomes',
-  'other_genes.tsv': 'Alleles of genes that cannot be told apart, placed and judged on both genes',
+  'other_genes.tsv': 'Alleles that fit another gene, or could not be placed, judged on the gene they fit',
   'other_genes.txt': 'The same alleles under the references of both genes, base under base',
 };
 

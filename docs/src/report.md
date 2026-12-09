@@ -33,8 +33,8 @@ allele counts as supported by its haplotype. Explained in
 |---|---|---|
 | `ok` | Aligned to the locus of its gene. | None. |
 | `ambiguous_locus` | Fits another locus at least as well. | Normal for duplicated genes. Read the verdict with the note in mind, compare the allele on both genes in `other_genes.tsv`, and consider `--remap`. |
-| `low_identity` | Less than 90% identical to its locus. | Wrong gene name, wrong coordinates, or not this gene. Look at `alignments.txt`. |
-| `no_coordinates` | No coordinates for its gene on this build. | Add the gene to the coordinates table, or run the other build. |
+| `low_identity` | Less than 90% identical to its locus. | Wrong gene name, wrong coordinates, or not this gene. Look at `alignments.txt`; if `other_genes.tsv` has a row for it, another gene fits it, and `--remap` places it there. |
+| `no_coordinates` | No coordinates for its gene on this build. | Add the gene to the coordinates table, or run the other build. If `other_genes.tsv` has a row for it, a gene of the list fits it, and `--remap` places it there. |
 
 Many `low_identity` alleles at once mean the coordinates do not match the
 genome build.

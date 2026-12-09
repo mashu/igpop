@@ -6,7 +6,7 @@ import { $, download, el, hint, plural, selectTab } from './dom.js?v=BUILD';
 import { haplotypePanel } from './haplotype.js?v=BUILD';
 import { CONFIRM, RUN_LIMIT, applyLimit, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
 import { renderData, renderFiles, renderMethod } from './pages.js?v=BUILD';
-import { loadPlacement, otherGene, otherWords, showPair } from './placement.js?v=BUILD';
+import { fittingGene, loadPlacement, otherGene, otherWords, placementOf, showPair } from './placement.js?v=BUILD';
 import { loadPopulations } from './populations.js?v=BUILD';
 import { alleleTable, gridLegend, loadPositions, positionsSummary, referenceWords } from './positions.js?v=BUILD';
 import { renderReport } from './report.js?v=BUILD';
@@ -375,6 +375,8 @@ function routeTag(allele) {
 function placementPill(allele) {
   const info = PLACEMENTS[allele.locus_status];
   const other = otherGene(allele.allele_name);
+  const fits = fittingGene(allele.allele_name);
+  if (fits) return el('button', { type: 'button', class: 'pill p-unclean', title: `${info.help} Its sequence fits ${fits}: select to see it there.`, text: `Fits ${fits} instead`, onclick: () => showPair(allele.allele_name) });
   if (!other) return el('span', { class: 'pill p-unclean', title: info.help, text: info.label });
   return el('button', { type: 'button', class: 'pill p-unclean', title: `${info.help} Select to compare it on ${allele.gene} and ${other}.`, text: `Fits ${other} too`, onclick: () => showPair(allele.allele_name) });
 }
@@ -425,8 +427,7 @@ const ROW = {
 /** Why a sequence was not placed cleanly, with the numbers behind it. */
 function placementNote(allele) {
   if (!allele.locus_status || allele.locus_status === 'ok' || !PLACEMENTS[allele.locus_status]) return null;
-  if (!state.placements) state.placements = new Map((state.files['alignments.tsv'] ? parseTSV(state.files['alignments.tsv']) : []).map((r) => [r.allele, r]));
-  const at = state.placements.get(allele.allele_name);
+  const at = placementOf(allele.allele_name);
   const lines = [el('b', { text: `${PLACEMENTS[allele.locus_status].label}. ` })];
   if (allele.locus_status === 'ambiguous_locus') {
     if (at && given(at.best_other_gene)) {
@@ -440,6 +441,9 @@ function placementNote(allele) {
   } else if (allele.locus_status === 'low_identity') {
     lines.push(`The sequence is ${at && given(at.identity) ? `only ${(100 * Number(at.identity)).toFixed(1)}% identical` : 'too different'} to ${allele.gene}, so no differences were called. Check that the name is right, or that the sequence is complete and in one piece.`);
   } else lines.push(PLACEMENTS[allele.locus_status].help);
+  // Without a place, but with a gene the sequence fits.
+  const fits = fittingGene(allele.allele_name);
+  if (fits) lines.push(` Its sequence fits ${fits}. `, otherWords(allele.allele_name), ' ', el('button', { type: 'button', class: 'link', text: `See it on ${fits}`, onclick: () => showPair(allele.allele_name) }));
   return el('p', { class: 'placement-note' }, lines);
 }
 

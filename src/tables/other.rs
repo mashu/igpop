@@ -24,6 +24,10 @@ fn alignment_score(r: &AlleleResult) -> i32 {
     r.placed.placement.as_ref().map_or(0, |at| at.score)
 }
 
+fn alignment_score_text(r: &AlleleResult) -> String {
+    r.placed.placement.as_ref().map_or(".".to_string(), |at| at.score.to_string())
+}
+
 fn identity(r: &AlleleResult) -> String {
     r.placed
         .placement
@@ -59,7 +63,8 @@ fn pair<'a>(table: Table<OtherGene<'a>>, name: &str, cell: fn(&AlleleResult) -> 
         .col(&format!("other_{name}"), move |r: &OtherGene| cell(r.there))
 }
 
-/// `other_genes.tsv`: one row per allele whose gene is in question.
+/// `other_genes.tsv`: one row per allele whose gene is in question, or
+/// that has no place and fits a gene.
 pub fn other_genes_table<'a>() -> Table<OtherGene<'a>> {
     let mut table = Table::new()
         .col("allele_name", |r: &OtherGene| r.here.placed.allele.clone())
@@ -73,7 +78,8 @@ pub fn other_genes_table<'a>() -> Table<OtherGene<'a>> {
             }
             .to_string()
         });
-    table = pair(table, "alignment_score", |r| alignment_score(r).to_string());
+    table = pair(table, "locus_status", |r| r.placed.status.as_str().to_string());
+    table = pair(table, "alignment_score", alignment_score_text);
     table = pair(table, "identity", identity);
     table = pair(table, "n_variants", |r| r.variants.len().to_string());
     table = pair(table, "unsupported", unsupported);

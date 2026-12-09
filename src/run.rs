@@ -46,7 +46,9 @@ pub struct Session<'a> {
     by_sequence: HashMap<String, String>,
     /// Alleles placed on the gene they fit better than the gene of their
     /// name (`remap`), with the gene of their name.
-    remapped: HashMap<String, String>,
+    /// The alleles `--remap` placed on another gene: the gene of their
+    /// name, and whether the gene list has that gene.
+    remapped: HashMap<String, (String, bool)>,
     /// The build that was asked for first, then any other build that holds
     /// genes the first one lacks.
     stages: Vec<Stage>,
@@ -98,7 +100,7 @@ impl<'a> Session<'a> {
         };
         let homes: Vec<Option<usize>> = alleles.iter().map(|(name, _)| home(name, &aliases)).collect();
         let mut by_sequence: HashMap<String, String> = HashMap::new();
-        let mut remapped: HashMap<String, String> = HashMap::new();
+        let mut remapped: HashMap<String, (String, bool)> = HashMap::new();
 
         let mut stages = Vec::new();
         for (n, build) in builds.iter().enumerate() {
@@ -150,7 +152,7 @@ impl<'a> Session<'a> {
                 // An allele that fits another gene better goes there, and
                 // everything is placed again: the alleles of both genes
                 // are judged together with the ones they now have.
-                let better = locus::better_elsewhere(&placed);
+                let better = locus::better_elsewhere(&members, &placed, &windows, &options)?;
                 if !better.is_empty() {
                     note!("placing {} alleles on the gene their sequence fits better", better.len());
                     // Every allele by its own name: the table would otherwise
@@ -158,7 +160,9 @@ impl<'a> Session<'a> {
                     let own: Vec<(String, String)> = placed.iter().map(|p| (p.allele.clone(), p.gene.clone())).collect();
                     aliases.extend(own);
                     for (name, gene) in better {
-                        remapped.insert(name.clone(), locus::gene_for(&name, &aliases).to_string());
+                        let named = locus::gene_for(&name, &aliases).to_string();
+                        let listed = windows.iter().any(|w| w.coord.gene == named);
+                        remapped.insert(name.clone(), (named, listed));
                         aliases.insert(name, gene);
                     }
                     placed = locus::place_all(&members, &windows, &aliases, &options)?;
@@ -323,13 +327,20 @@ impl<'a> Session<'a> {
                         ),
                     );
                 }
-                if let Some(named) = remapped.get(&p.allele) {
+                if let Some((named, listed)) = remapped.get(&p.allele) {
                     result.notes.insert(
                         0,
-                        format!(
-                            "placed on {}: its sequence fits that gene better than {named}, the gene of its name",
-                            p.gene
-                        ),
+                        if *listed {
+                            format!(
+                                "placed on {}: its sequence fits that gene better than {named}, the gene of its name",
+                                p.gene
+                            )
+                        } else {
+                            format!(
+                                "placed on {}, the gene its sequence fits best: {named}, the gene of its name, is not in the gene list",
+                                p.gene
+                            )
+                        },
                     );
                 }
                 if let Some(named) = by_sequence.get(&p.allele) {
@@ -466,18 +477,20 @@ impl<'a> Session<'a> {
             files.push(("score_levels.tsv", tables::levels_table(&model)?));
             files.push(("score_model.tsv", calibration.format()));
         }
-        if !others.is_empty() {
-            let here: HashMap<&str, &AlleleResult> = results.iter().map(|r| (r.placed.allele.as_str(), r)).collect();
-            let rows: Vec<tables::OtherGene> = others
-                .iter()
-                .map(|(there, e)| tables::OtherGene {
-                    here: here[there.placed.allele.as_str()],
-                    there,
-                    linked: &e.linked,
-                    offsets: e.offsets,
-                })
-                .collect();
-            files.push(("other_genes.tsv", tables::other_genes_table().render(&rows)));
+        // The table of the comparison is written even when it is empty:
+        // it then says that no allele has another gene to be shown on.
+        let here: HashMap<&str, &AlleleResult> = results.iter().map(|r| (r.placed.allele.as_str(), r)).collect();
+        let rows: Vec<tables::OtherGene> = others
+            .iter()
+            .map(|(there, e)| tables::OtherGene {
+                here: here[there.placed.allele.as_str()],
+                there,
+                linked: &e.linked,
+                offsets: e.offsets,
+            })
+            .collect();
+        files.push(("other_genes.tsv", tables::other_genes_table().render(&rows)));
+        if !rows.is_empty() {
             let pairs: Vec<&locus::GenePair> = loaded.iter().flat_map(|l| &l.pairs).collect();
             files.push(("other_genes.txt", tables::other_genes_text(&rows, &pairs)));
         }
@@ -518,25 +531,29 @@ impl<'a> Session<'a> {
                 remapped.len()
             ));
         }
-        let fits = |better: bool| {
+        // The alleles compared on a second gene, by what is in question.
+        let placed_here = |name: &str| results.iter().find(|r| r.placed.allele == name).map(|r| r.placed);
+        let score = |p: &Placed| p.placement.as_ref().map_or(0, |at| at.score);
+        let count = |wanted: &dyn Fn(&Placed, &Placed) -> bool| {
             others
                 .iter()
-                .filter(|(there, _)| {
-                    let score = |r: &AlleleResult| r.placed.placement.as_ref().map_or(0, |at| at.score);
-                    let here = results.iter().find(|r| r.placed.allele == there.placed.allele).map_or(0, score);
-                    if better {
-                        score(there) > here
-                    } else {
-                        score(there) == here
-                    }
-                })
+                .filter(|(there, _)| placed_here(&there.placed.allele).is_some_and(|here| wanted(here, there.placed)))
                 .count()
         };
-        if fits(true) + fits(false) > 0 {
+        let clean = |p: &Placed| matches!(p.status, Status::Ok | Status::AmbiguousLocus);
+        let (better, equally) = (
+            count(&|here, there| clean(here) && score(there) > score(here)),
+            count(&|here, there| clean(here) && score(there) == score(here)),
+        );
+        if better + equally > 0 {
             summary.push(format!(
-                "{} alleles fit another gene better than their own and {} equally well: compared on both genes in other_genes.tsv",
-                fits(true),
-                fits(false)
+                "{better} alleles fit another gene better than their own and {equally} equally well: compared on both genes in other_genes.tsv"
+            ));
+        }
+        let homeless = count(&|here, there| !clean(here) && there.status != Status::LowIdentity);
+        if homeless > 0 {
+            summary.push(format!(
+                "{homeless} alleles that could not be placed fit a gene of the list: see other_genes.tsv"
             ));
         }
         let moved = |to: bool| results.iter().filter(|r| in_final(r) == to && r.verdict.passes() != to).count();

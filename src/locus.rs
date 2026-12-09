@@ -7,7 +7,7 @@ use crate::io::{Coord, Reference, Strand};
 use crate::variant::{Key, Kind, Lookup};
 use crate::{par, render, variant};
 use anyhow::{bail, Context, Result};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A gene interval plus flanks, with its reference sequence.
 pub struct Window {
@@ -93,7 +93,7 @@ pub fn parse_aliases(text: &str, label: &str) -> Result<HashMap<String, String>>
     Ok(aliases)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     /// Aligned to the locus of its gene.
     Ok,
@@ -540,11 +540,29 @@ fn questioned<'a>(p: &'a Placed, windows: &[Window]) -> Option<&'a str> {
     }
 }
 
+/// The gene an allele without a place fits best: for one too different
+/// from the gene of its name, the gene that fits it better; for one whose
+/// gene is not in the list, the gene of the list that fits it best.
+/// `None` for a placed allele, and where no other gene was compared.
+fn refuge<'a>(p: &'a Placed, seq: &[u8], windows: &'a [Window], scoring: &Scoring) -> Option<&'a str> {
+    match &p.placement {
+        None => best_locus(seq, windows, scoring).map(|(gene, _)| gene),
+        Some(at) if p.status == Status::LowIdentity => at
+            .rival
+            .as_ref()
+            .filter(|(_, score)| *score > at.score)
+            .map(|(gene, _)| gene.as_str()),
+        Some(_) => None,
+    }
+}
+
 /// Every allele of two genes that some allele cannot tell apart, placed
 /// on the other of the two as well: the alleles in question, and their
 /// companions on both genes, so that the two genes can be compared as
 /// wholes. A gene in question with several others is paired with the one
-/// most of its alleles point to.
+/// most of its alleles point to. An allele without a place (too different
+/// from its gene, or of a gene the list does not have) is placed on the
+/// gene it fits best; it brings no companions.
 pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Window], options: &PlaceOptions) -> Result<Compared> {
     let sequences: HashMap<&str, &[u8]> = alleles.iter().map(|(name, seq)| (name.as_str(), seq.as_slice())).collect();
     // How many alleles of a gene are in question with each other gene.
@@ -573,15 +591,21 @@ pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Wi
         paralog_check: false,
         ..*options
     };
-    let wanted: Vec<(&Placed, &str)> = placed
+    let mut wanted: Vec<(&Placed, &str)> = placed
         .iter()
         .filter(|p| p.placement.is_some() && p.status != Status::LowIdentity)
         .filter_map(|p| questioned(p, windows).or_else(|| partner(&p.gene)).map(|gene| (p, gene)))
         .collect();
+    let paired = wanted.len();
+    wanted.extend(
+        placed
+            .iter()
+            .filter_map(|p| refuge(p, sequences[p.allele.as_str()], windows, &options.scoring).map(|gene| (p, gene))),
+    );
     let window_of = |gene: &str| windows.iter().find(|w| w.coord.gene == gene).expect("a gene with a window");
     // The two references of every pair, laid under each other once: the
     // alleles of both genes are then read in the same columns.
-    let mut genes: Vec<(&str, &str)> = wanted
+    let mut genes: Vec<(&str, &str)> = wanted[..paired]
         .iter()
         .map(|(p, gene)| (p.gene.as_str().min(gene), p.gene.as_str().max(gene)))
         .collect();
@@ -609,8 +633,17 @@ pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Wi
         let seq = sequences[p.allele.as_str()];
         let there = HashMap::from([(p.allele.clone(), gene.to_string())]);
         let (other, _) = place(&p.allele, seq, windows, &there, &alone, None)?;
-        let own = window_of(&p.gene);
-        let (first, second) = (along(seq, own, &options.scoring), along(seq, window_of(gene), &options.scoring));
+        // An allele of a gene the list does not have has no reference of
+        // its own to stand under.
+        let first = match &p.placement {
+            Some(_) => along(seq, window_of(&p.gene), &options.scoring),
+            None => Along {
+                paired: vec![None; seq.len()],
+                lacking: vec![Vec::new(); seq.len() + 1],
+                offset: 0,
+            },
+        };
+        let second = along(seq, window_of(gene), &options.scoring);
         Ok(Elsewhere {
             placed: other,
             offsets: (first.offset, second.offset),
@@ -618,7 +651,14 @@ pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Wi
         })
     })
     .into_iter()
-    .collect::<Result<_>>()?;
+    .collect::<Result<Vec<Elsewhere>>>()?;
+    // An allele without a place that is too different from every gene
+    // has no other gene to be shown on.
+    let homeless: HashSet<&str> = wanted[paired..].iter().map(|(p, _)| p.allele.as_str()).collect();
+    let alleles = alleles
+        .into_iter()
+        .filter(|e| e.placed.status != Status::LowIdentity || !homeless.contains(e.placed.allele.as_str()))
+        .collect();
     Ok(Compared { alleles, pairs })
 }
 
@@ -695,17 +735,39 @@ fn link(seq: &[u8], first: &Along, second: &Along) -> [String; 3] {
 }
 
 /// The alleles that fit another gene better than the one they are placed
-/// on, with that gene.
-pub fn better_elsewhere(placed: &[Placed]) -> Vec<(String, String)> {
-    placed
-        .iter()
-        .filter(|p| p.status != Status::LowIdentity)
-        .filter_map(|p| {
-            let at = p.placement.as_ref()?;
-            let (gene, score) = at.rival.as_ref()?;
-            (*score > at.score).then(|| (p.allele.clone(), gene.clone()))
-        })
-        .collect()
+/// on, with that gene. An allele without a place (too different from its
+/// own gene, or of a gene the list does not have) counts only if it is
+/// not too different from the gene it fits best as well.
+pub fn better_elsewhere(
+    alleles: &[(String, Vec<u8>)],
+    placed: &[Placed],
+    windows: &[Window],
+    options: &PlaceOptions,
+) -> Result<Vec<(String, String)>> {
+    let sequences: HashMap<&str, &[u8]> = alleles.iter().map(|(name, seq)| (name.as_str(), seq.as_slice())).collect();
+    let alone = PlaceOptions {
+        paralog_check: false,
+        ..*options
+    };
+    let mut better = Vec::new();
+    for p in placed {
+        let seq = sequences[p.allele.as_str()];
+        let gene = match &p.placement {
+            Some(at) if p.status != Status::LowIdentity => at
+                .rival
+                .as_ref()
+                .filter(|(_, score)| *score > at.score)
+                .map(|(gene, _)| gene.as_str()),
+            _ => refuge(p, seq, windows, &options.scoring).filter(|gene| {
+                let there = HashMap::from([(p.allele.clone(), gene.to_string())]);
+                place(&p.allele, seq, windows, &there, &alone, None).is_ok_and(|(other, _)| other.status == Status::Ok)
+            }),
+        };
+        if let Some(gene) = gene {
+            better.push((p.allele.clone(), gene.to_string()));
+        }
+    }
+    Ok(better)
 }
 
 /// Judge every allele at every position where an allele of its gene
@@ -828,7 +890,10 @@ mod tests {
             scoring: Scoring::default(),
         };
         let placed = place_all(&alleles, &windows, &HashMap::new(), &options).unwrap();
-        assert_eq!(better_elsewhere(&placed), [("G1*02".to_string(), "G2".to_string())]);
+        assert_eq!(
+            better_elsewhere(&alleles, &placed, &windows, &options).unwrap(),
+            [("G1*02".to_string(), "G2".to_string())]
+        );
         let compared = elsewhere(&alleles, &placed, &windows, &options).unwrap();
         // The two genes under each other: one changed base, and one base
         // only the second gene has.
@@ -851,6 +916,53 @@ mod tests {
         let columns = |a: &str, b: &str| a.bytes().zip(b.bytes()).filter(|(x, y)| x != y).count();
         assert_eq!((columns(own, allele), columns(rival, allele)), (3, 1));
         assert_eq!(rival.replace('-', ""), String::from_utf8(second[5..46].to_vec()).unwrap());
+    }
+
+    #[test]
+    fn an_allele_without_a_place_is_shown_on_the_gene_it_fits() {
+        // Two unrelated genes.
+        let first = b"TTGACCAGTCTAGGCATCCGATTACGGAATCCGTAGCTTGACCATGGTACCA";
+        let second = b"GCGTTAACCGGATATTCGCGCAATGCATTTGGCCAAGTCGTCAAGGGTTTAC";
+        let windows = [
+            gene("G1", Strand::Forward, 1000, first),
+            gene("G2", Strand::Reverse, 5000, &revcomp(second)),
+        ];
+        let alleles = vec![
+            ("G1*01".to_string(), first[5..45].to_vec()),
+            // Named after the first gene, with the sequence of the second.
+            ("G1*02".to_string(), second[5..45].to_vec()),
+            // Of a gene the list does not have.
+            ("G9*01".to_string(), second[3..47].to_vec()),
+            // Like no gene at all.
+            ("G9*02".to_string(), b"ACACACACACACACACACACACACACACACACACACACAC".to_vec()),
+        ];
+        let options = PlaceOptions {
+            min_identity: 0.9,
+            paralog_check: true,
+            scoring: Scoring::default(),
+        };
+        let mut placed = place_all(&alleles, &windows, &HashMap::new(), &options).unwrap();
+        placed.sort_by(|a, b| a.allele.cmp(&b.allele));
+        let status: Vec<Status> = placed.iter().map(|p| p.status).collect();
+        assert_eq!(
+            status,
+            [Status::Ok, Status::LowIdentity, Status::NoCoordinates, Status::NoCoordinates]
+        );
+        let fits_second = [("G1*02".to_string(), "G2".to_string()), ("G9*01".to_string(), "G2".to_string())];
+        assert_eq!(better_elsewhere(&alleles, &placed, &windows, &options).unwrap(), fits_second);
+        let compared = elsewhere(&alleles, &placed, &windows, &options).unwrap();
+        // They bring no pair of genes and no companions.
+        assert!(compared.pairs.is_empty());
+        let shown: Vec<(&str, &str, Status)> = compared
+            .alleles
+            .iter()
+            .map(|e| (e.placed.allele.as_str(), e.placed.gene.as_str(), e.placed.status))
+            .collect();
+        assert_eq!(shown, [("G1*02", "G2", Status::Ok), ("G9*01", "G2", Status::Ok)]);
+        // Without a gene of its own, the allele stands under one reference.
+        let [own, allele, other] = &compared.alleles[1].linked;
+        assert!(own.bytes().all(|b| b == b'-'));
+        assert_eq!(allele, other);
     }
 
     #[test]
