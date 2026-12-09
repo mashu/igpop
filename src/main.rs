@@ -249,7 +249,8 @@ struct Args {
     /// An allele less identical to its gene than this gets no differences called.
     #[arg(long, value_name = "SHARE", default_value_t = 0.9, value_parser = share, help_heading = PLACEMENT)]
     min_identity: f64,
-    /// Place an allele whose gene has no position on the gene its sequence fits best.
+    /// Place an allele whose gene has no position on the gene its sequence
+    /// fits best, however well it fits.
     #[arg(long, help_heading = PLACEMENT)]
     place_unknown: bool,
     /// Place an allele that fits another gene better on that gene.
@@ -258,7 +259,10 @@ struct Args {
     /// allele that fits another gene better than the gene of its name is
     /// only marked (`ambiguous_locus`) and compared on both genes in
     /// <PREFIX>.other_genes.tsv; with it, the allele is judged on the gene
-    /// it fits better, together with the alleles of that gene.
+    /// it fits better, together with the alleles of that gene. An allele
+    /// that could not be placed at all (too different from the gene of its
+    /// name, or of a gene the list does not have) is placed on the gene it
+    /// fits best, if it is not too different from that gene as well.
     #[arg(long, help_heading = PLACEMENT)]
     remap: bool,
     /// Do not judge genes that --build lacks on the other genome.

@@ -24,8 +24,8 @@ results/ighv.variants.tsv            one row per difference of an allele, all ev
 results/ighv.positions.tsv           every base an allele was judged by
 results/ighv.alignments.txt          alignments to read by eye, one block per gene
 results/ighv.alignments.tsv          where each allele was placed
-results/ighv.other_genes.tsv         alleles of genes that cannot be told apart, on both genes (only if there are any)
-results/ighv.other_genes.txt         the same alleles under the references of both genes
+results/ighv.other_genes.tsv         alleles that fit another gene, or could not be placed, on the gene they fit
+results/ighv.other_genes.txt         the same alleles under the references of both genes (only if there are any)
 results/ighv.score_model.tsv         the curve behind the score
 results/ighv.score_levels.tsv        the two groups counted per level of support
 results/ighv.haplotype_calibration.tsv  what a found haplotype is worth
@@ -108,8 +108,8 @@ single alleles by hand, as the ticks of the web app do.
 | Option | Default | Meaning |
 |---|---|---|
 | `--min-identity` | `0.9` | An allele less identical to its gene than this is reported but gets no differences called. |
-| `--place-unknown` | off | Place an allele whose gene has no position on the gene its sequence fits best, with a note, instead of leaving it `not_placed`. |
-| `--remap` | off | Place an allele that fits another gene better than the gene of its name on that gene, and judge it there with the alleles of that gene. Without it such alleles are only marked and compared on both genes in `other_genes.tsv`. |
+| `--place-unknown` | off | Place an allele whose gene has no position on the gene its sequence fits best, however well it fits, with a note, instead of leaving it `not_placed`. |
+| `--remap` | off | Place an allele that fits another gene better than the gene of its name on that gene, and judge it there with the alleles of that gene. This includes an allele that is too different from the gene of its name, or whose gene is not in the list, if it fits another gene well enough (`--min-identity`). Without the option such alleles are only marked and shown on the gene they fit in `other_genes.tsv`. |
 | `--single-build` | off | Do not judge genes that are missing from `--build` on another build; they are `not_placed`. |
 | `--no-paralog-check` | off | Do not compare each allele with every other gene (faster). |
 | `--flank` | `100` | Reference bases read on each side of a gene. |
