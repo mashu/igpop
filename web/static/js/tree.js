@@ -86,8 +86,9 @@ export function branches(lines, from, between = false) {
   const drawn = [];
   for (const [x1, y1, x2, y2] of lines) {
     if (x1 !== x2) {
-      // A level line belongs to the row it lies in.
-      if (!between && y1 >= from && y1 < from + 1) drawn.push([x1, Math.min(0.94, Math.max(0.06, y1 - from)), x2, Math.min(0.94, Math.max(0.06, y1 - from))]);
+      // A level line belongs to the row it lies in; one between two
+      // rows, to the lower.
+      if (!between && y1 >= from && y1 < from + 1) drawn.push([x1, y1 - from, x2, y1 - from]);
       continue;
     }
     const [low, high] = [Math.min(y1, y2), Math.max(y1, y2)];

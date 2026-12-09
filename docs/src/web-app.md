@@ -261,6 +261,24 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   place.
 - **A row left out of the final table** has its name struck through.
 
+**What narrows the alleles on display is always said.** The tiles, the
+bars of the chart, the search, the gene and the further filters all hide
+alleles, and a name elsewhere on the page shows an allele among those of
+its gene. Whenever fewer than all alleles are shown, the bar above the
+genes, which stays in view, says how many and by what: "Showing 7 of 578
+alleles: Gene: IGHV4-38-2 ×". A filter goes with a click on it, and "Show
+all alleles" removes them all.
+
+**The results use the width of the screen**, so that a gene with many
+positions fits without scrolling where the screen allows.
+
+**A gene without population data** says so above its alleles. The
+reference genome holds a few genes on pieces that are not placed on a
+chromosome (IGHV4-38-2 on GRCh38). Their sequence is known, so alleles
+are compared with it and differences are found, but the population
+datasets report nothing there: every allele that differs is "not
+assessed", and the haplotype check is not made.
+
 The tables follow the limit set above them, like every other verdict on
 the page. Filters hide rows, never columns: the positions are those of
 all alleles of the gene. Ordered by score, the alleles of all genes form
@@ -446,6 +464,10 @@ The label "Fits ... too" in the row of an allele leads here.
   can be compared. Results opened from files cannot be run again; the
   command line does the same for all alleles with `--remap`.
 
+An analysis kept in the browser by an earlier version has no such
+comparison. The tab then says so and offers to run the analysis again,
+which is quick because the population data are kept.
+
 ## Alleles of two genes under one name
 
 Alleles of one gene usually differ from each other at one or two of its
@@ -458,12 +480,11 @@ of one gene. The rule is deliberately strict: each group has at least
 three alleles, and the groups are at least three positions apart and at
 least twice as far as any step inside a group.
 
-**Order: by gene, alike alleles together** puts the alleles of every gene
-in the order of a tree that joins the most alike first, and draws the
-tree before the names. Likeness is the number of the gene's variable
-positions at which two alleles have different bases; groups are joined by
-the average of these numbers. The blocks of the two groups then stand
-under each other in the table.
+The alleles of every gene stand in the order of a tree that joins the
+most alike first, and the tree is drawn before their names. Likeness is
+the number of the gene's variable positions at which two alleles have
+different bases; groups are joined by the average of these numbers. The
+blocks of two groups then stand under each other in the table.
 
 ## Trying it without a file
 

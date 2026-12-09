@@ -18,6 +18,8 @@ export const state = {
 
 export function show(section) {
   for (const id of ['start', 'check', 'progress', 'error', 'results']) $(id).hidden = id !== section;
+  // The results are tables: they take the width the screen has.
+  $('results').closest('main').classList.toggle('wide', section === 'results');
   // The steps of a run, with the present one marked.
   const order = ['start', 'check', 'progress', 'results'];
   $('stages').hidden = !order.includes(section) || section === 'start';

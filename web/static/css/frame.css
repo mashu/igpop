@@ -5,6 +5,8 @@
 .brand { font-weight: 800; font-size: 1.5rem; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; }
 .brand span { color: var(--accent); }
 main { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 4rem; }
+/* Tables of alleles and bases use a wide screen; text keeps its measure. */
+main.wide { max-width: min(1760px, 100%); }
 footer { text-align: center; color: var(--muted); padding: 2rem 1rem 3rem; font-size: 0.9rem; }
 
 /* ---- The four steps of a run ---- */
