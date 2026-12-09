@@ -1,6 +1,5 @@
 /* An opened allele: its sections, and the evidence behind one difference. */
 
-.card-body { border-top: 1px solid var(--line); padding: 0 1.1rem 1.1rem; }
 .detail-section { padding: 1rem 0 0.2rem; border-top: 1px solid var(--line); }
 .detail-section:first-child { border-top: 0; }
 .detail-section > header { margin-bottom: 0.6rem; }

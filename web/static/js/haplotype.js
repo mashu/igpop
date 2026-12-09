@@ -24,7 +24,7 @@ export function haplotypePanel(allele) {
   const [inPanel, notInPanel] = [mine.filter((v) => !absent.has(v.genome_pos)).map(label), mine.filter((v) => absent.has(v.genome_pos)).map(label)];
   const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '');
   if (notInPanel.length) {
-    parts.push(el('p', { class: 'muted', text: `The phased panel has ${inPanel.length ? listed(inPanel) : 'none of the differences'} as ${inPanel.length === 1 ? 'a site' : 'sites'}, but not ${listed(notInPanel)}. The panel records only variants found among its own people and kept by its quality filters, so a difference can be seen in other data and still be missing here; how often each one is seen is in the table above.` }));
+    parts.push(el('p', { class: 'muted', text: `${inPanel.length ? `The phased panel has ${listed(inPanel)} as ${inPanel.length === 1 ? 'a site' : 'sites'}, but not ${listed(notInPanel)}` : `The phased panel does not have ${listed(notInPanel)} as ${notInPanel.length === 1 ? 'a site' : 'sites'}`}. The panel records only variants found among its own people and kept by its quality filters, so a difference can be seen in other data and still be missing here; how often each one is seen is in the table above.` }));
   }
   if (which) {
     const total = number(allele[`hap_${which}`]);

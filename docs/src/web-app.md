@@ -19,10 +19,10 @@ inside your browser tab:
 | Part of the page | Shows |
 |---|---|
 | Tiles | Number of alleles per verdict. Click one to filter the list. |
-| Allele list | One line per allele, grouped by gene: verdict, the reasons it did not pass in plain words, the haplotype check. Search and filters above. Under the name of each gene, one line says at how many variable positions its alleles are judged; it opens the grid of the gene. |
-| An opened allele | Every difference from the reference with its verdict, score and a frequency line: one mark per population, placed by the share of chromosomes that carry the base, from one in a million to all, with the 1% line. The `?` beside a column title explains the column. A difference at a position where the 1000 Genomes genotypes are less dependable carries the label "less reliable position"; pointing at it says which check failed. Below: the haplotype check as bars per superpopulation, and the alignment of the gene. In the alignment, pointing at a column highlights it and shows the position, the reference base, the base of the allele and, for a difference, its rsID, verdict and frequency. With the keyboard, the arrow keys jump between the differences of the allele. |
+| Alleles, gene by gene | One table per gene. A row is an allele: the tick for the final table, its name, verdict and weakest score, then the base it has at every variable position of the gene, each in the colour of its verdict, then the main reason it did not pass or how it passed. Search and filters above. |
+| An opened allele | Select a row to open it under its bases. Every difference from the reference with its verdict, score and a frequency line: one mark per population, placed by the share of chromosomes that carry the base, from one in a million to all, with the 1% line. The `?` beside a column title explains the column. A difference at a position where the 1000 Genomes genotypes are less dependable carries the label "less reliable position"; pointing at it says which check failed. Below: the haplotype check as bars per superpopulation, and the alignment of the gene. In the alignment, pointing at a column highlights it and shows the position, the reference base, the base of the allele and, for a difference, its rsID, verdict and frequency. With the keyboard, the arrow keys jump between the differences of the allele. |
 | Score and checks | The calibration table as bars, and how the trusted alleles fared. |
-| Final table | Above the list: how many alleles are in the final table, buttons that include or exclude the alleles shown, and its downloads. Every allele has a tick. |
+| Final table | Above the genes: how many alleles are in the final table, buttons that include or exclude the alleles shown, and its downloads. Every row has a tick. |
 | Report | The run in the order to read it: what came out, which alleles to look at, and whether the result can be relied on. |
 | Files | Your final table, and every file of the run. |
 
@@ -140,7 +140,10 @@ data are cleared.
   several minutes.
 - **Fewer options.** Genome build, candidate marker, haplotype check on or
   off. Own coordinates, trusted lists and the other options need the
-  command line.
+  command line (`igpop variants --help` lists them under headings).
+- **The final table.** The page decides it with ticks; the command line
+  takes the same decisions as lists of names (`--include`, `--exclude`)
+  and writes `final.tsv` and `final.fasta`.
 
 ## Downloaded data is kept in the browser
 
@@ -221,60 +224,68 @@ it showed a frequency of 1% or more, how many alleles the phased panel
 could look up completely and how many it found. The studies that dbSNP
 passes on are listed underneath, with their estimated sizes.
 
-## An opened allele
-
-An opened allele has five parts, each with a heading and the question it
-answers.
-
-1. **Verdict.** The verdict and the reason for it in one sentence.
-2. **Differences from the reference genome.** Is each difference, taken
-   by itself, carried by people? One row per difference.
-3. **The variable positions of the gene.** What does this allele have
-   where any allele of the gene differs, and is that base carried by
-   people? One sentence about the reference bases the allele is judged by,
-   and the grid of the gene with this allele first.
-4. **Haplotype check.** Does the whole sequence, with all its differences
-   together, exist on single chromosomes of real people? The bars say
-   what they count in their title. When every difference is in the phased
-   panel they count chromosomes with exactly this sequence. When only some
-   are, they count chromosomes that carry those differences, which is not
-   the frequency of the allele, and the panel says so.
-5. **Alignment.** Where the differences lie and what the other alleles of
-   the gene have there.
-
-## The variable positions of a gene
+## One table per gene
 
 The alleles of a gene are judged together: wherever one of them differs
 from the reference genome by a single base, every allele of the gene is
 judged at that position ([Method](method.md#every-allele-is-judged-at-every-variable-position-of-its-gene)).
-The grid shows exactly that. Each column is a variable position, headed by
-its rsID, and each row is an allele, read in the direction of the gene.
+The page shows exactly that, once: each gene is a table, each row an
+allele, read in the direction of the gene, and each column a variable
+position, headed by its rsID. The heading of the gene counts what was
+judged, for example "60 alleles judged at 15 variable positions: 900
+bases, 897 supported, 2 inconclusive, 1 needs confirmation".
+
+A row reads from left to right: the tick that puts the allele into the
+final table, its name, its verdict and weakest score, its bases, and then
+either how it is supported (by frequency, by haplotype, on how many
+chromosomes) or the main reason it is not, with "+1" when there are more.
 
 - **A filled letter** is a difference from the reference. **A pale
   letter** is the reference base, judged there because another allele of
   the gene differs.
 - **The colour** is the verdict of that base, and a base that is not
   supported also carries a mark: `?` inconclusive, `!` needs confirmation,
-  `–` no population data.
+  `–` no population data. An allele takes the verdict of its weakest base,
+  so the base that decides is the one to look for in its row.
 - **An empty place** is a position the allele does not reach. **A dash**
   is a base changed by an insertion or deletion of the allele, which is
-  judged in the table of its differences.
+  listed when the allele is opened.
 - **Pointing at a base** shows which datasets carry it, on how many of the
   chromosomes they examined, with its lowest plausible frequency and its
   score. For a reference base it also names the alleles that differ there.
-  The box goes when the pointer leaves the grid or the page is scrolled,
+  The box goes when the pointer leaves the table or the page is scrolled,
   and it has a button to close it, for screens that are touched. With the
-  keyboard, the arrow keys move from base to base and Escape closes the
-  box.
-- **The grid is as tall as the screen allows.** A gene with many alleles
-  is shown whole where there is room, and scrolls under its heading where
-  there is not.
+  keyboard, the arrow keys move from base to base, Enter opens the allele
+  and Escape closes the box.
+- **A gene with many positions** scrolls sideways; the names stay in
+  place.
+- **A row left out of the final table** has its name struck through.
 
-The line that opens the grid under the name of a gene counts what was
-judged, for example "60 alleles judged at 15 variable positions: 900
-bases, 897 supported, 2 inconclusive, 1 needs confirmation". The grid
-follows the limit set above the list, like every other verdict on the
-page.
+The tables follow the limit set above them, like every other verdict on
+the page. Filters hide rows, never columns: the positions are those of
+all alleles of the gene. Ordered by score, the alleles of all genes form
+one table without bases, since different genes share no positions.
+
+## An opened allele
+
+Selecting a row, by its name or anywhere on it, opens the allele under
+its bases; selecting it again closes it. Several can be open at once, and
+they stay open when the limit is moved. An opened allele has four parts,
+each with a heading and the question it answers.
+
+1. **Verdict.** The verdict and the reason for it in one sentence, the
+   rule that gave it with the numbers of the weakest base, and one
+   sentence about the reference bases the allele is judged by.
+2. **Differences from the reference genome.** Is each difference, taken
+   by itself, carried by people? One row per difference.
+3. **Haplotype check.** Does the whole sequence, with all its differences
+   together, exist on single chromosomes of real people? The bars say
+   what they count in their title. When every difference is in the phased
+   panel they count chromosomes with exactly this sequence. When only some
+   are, they count chromosomes that carry those differences, which is not
+   the frequency of the allele, and the panel says so.
+4. **Alignment.** Where the differences lie in the sequence, with its
+   regions, and what the other alleles of the gene have there.
 
 ## The evidence behind one difference
 
