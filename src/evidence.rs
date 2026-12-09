@@ -66,23 +66,23 @@ pub fn whole_chromosome(contig: &str) -> bool {
 }
 
 /// The loci of the alleles that satisfy `wanted`, merged into regions.
-fn loci(windows: &[Window], placed: &[Placed], wanted: impl Fn(&Placed) -> bool) -> Vec<Region> {
+fn loci<'a>(windows: &[Window], placed: impl Iterator<Item = &'a Placed> + Clone, wanted: impl Fn(&Placed) -> bool) -> Vec<Region> {
     let regions = windows
         .iter()
         .filter(|w| whole_chromosome(&w.coord.contig))
-        .filter(|w| placed.iter().any(|p| p.gene == w.coord.gene && wanted(p)))
+        .filter(|w| placed.clone().any(|p| p.gene == w.coord.gene && wanted(p)))
         .map(|w| (w.coord.contig.clone(), w.start, w.end()))
         .collect();
     merge_regions(regions, 10_000)
 }
 
 /// Frequencies are read for loci with at least one variant.
-fn frequency_regions(windows: &[Window], placed: &[Placed]) -> Vec<Region> {
+fn frequency_regions<'a>(windows: &[Window], placed: impl Iterator<Item = &'a Placed> + Clone) -> Vec<Region> {
     loci(windows, placed, |p| !p.variants.is_empty())
 }
 
 /// The phased panel is read for loci with any placed allele.
-fn haplotype_regions(windows: &[Window], placed: &[Placed]) -> Vec<Region> {
+fn haplotype_regions<'a>(windows: &[Window], placed: impl Iterator<Item = &'a Placed> + Clone) -> Vec<Region> {
     loci(windows, placed, |p| p.placement.is_some() && p.status != Status::LowIdentity)
 }
 
@@ -102,8 +102,9 @@ pub struct Download {
 
 /// Everything `Evidence::load` will read region by region, so that a
 /// program able to download concurrently can fetch it ahead.
-pub fn downloads(sources: &Sources, windows: &[Window], placed: &[Placed]) -> Vec<Download> {
-    let frequency = frequency_regions(windows, placed);
+pub fn downloads(sources: &Sources, windows: &[Window], placed: &[Placed], also: &[&Placed]) -> Vec<Download> {
+    let all = || placed.iter().chain(also.iter().copied());
+    let frequency = frequency_regions(windows, all());
     let mut out: Vec<Download> = sources
         .datasets
         .iter()
@@ -119,7 +120,7 @@ pub fn downloads(sources: &Sources, windows: &[Window], placed: &[Placed]) -> Ve
         out.push(Download {
             title: PHASED.to_string(),
             spec: spec.clone(),
-            regions: haplotype_regions(windows, placed),
+            regions: haplotype_regions(windows, all()),
         });
     }
     out.retain(|d| !d.regions.is_empty());
@@ -223,8 +224,11 @@ impl Counted {
 
 pub struct Evidence {
     pub sources: Sources,
-    /// The regions whose population data was read.
+    /// The regions of the loci of the run.
     regions: Vec<Region>,
+    /// The regions whose population data was read: those of the run, and
+    /// those of placements on a second gene.
+    read: Vec<Region>,
     /// The datasets that were read, in the order of `sources.datasets`.
     pub datasets: Vec<Counted>,
     pub dbsnp: Dbsnp,
@@ -234,8 +238,12 @@ pub struct Evidence {
 impl Evidence {
     /// Read every source for the loci that need it. Frequencies: loci with
     /// at least one variant. Phased panel: loci with any placed allele.
-    pub fn load(mut sources: Sources, windows: &[Window], placed: &[Placed], cache: Cache) -> Result<Self> {
-        let regions = frequency_regions(windows, placed);
+    /// `also` are placements on a second gene: their loci are read too,
+    /// but only the loci of `placed` are the loci of the run (`covers`).
+    pub fn load(mut sources: Sources, windows: &[Window], placed: &[Placed], also: &[&Placed], cache: Cache) -> Result<Self> {
+        let all = || placed.iter().chain(also.iter().copied());
+        let covered = frequency_regions(windows, placed.iter());
+        let regions = frequency_regions(windows, all());
         if regions.is_empty() {
             sources.datasets.clear();
             sources.dbsnp = None;
@@ -270,7 +278,7 @@ impl Evidence {
                 .collect();
             dbsnp.select(&sources.dbsnp_exclude, &duplicated, sources.common);
         }
-        let hap_regions = haplotype_regions(windows, placed);
+        let hap_regions = haplotype_regions(windows, all());
         if hap_regions.is_empty() {
             sources.phased = None;
         }
@@ -289,7 +297,8 @@ impl Evidence {
         }
         Ok(Evidence {
             sources,
-            regions,
+            regions: covered,
+            read: regions,
             datasets,
             dbsnp,
             panel,
@@ -304,7 +313,7 @@ impl Evidence {
     /// True if the population data of this run cover the contig: a variant
     /// without a record there was looked for and is absent.
     pub fn reads(&self, contig: &str) -> bool {
-        self.counted() && self.regions.iter().any(|region| region.0 == contig)
+        self.counted() && self.read.iter().any(|region| region.0 == contig)
     }
 
     /// True if population data was read for the whole window.
@@ -505,6 +514,7 @@ pub(crate) mod tests {
                 common: 0.01,
             },
             regions: vec![("c".to_string(), 1, 10_000)],
+            read: vec![("c".to_string(), 1, 10_000)],
             datasets: vec![Counted::new(dataset, sites)],
             dbsnp: Dbsnp::default(),
             panel: None,

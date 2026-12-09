@@ -1,0 +1,73 @@
+/* Two genes the alleles cannot tell apart, side by side: which gene each
+   allele looks like where the two differ, and what would change if it
+   were placed on the other one. */
+
+#view-placement .lead { max-width: 60rem; margin: 1rem 0 0.9rem; }
+.place-bar { position: static; margin-bottom: 1.2rem; }
+.place-bar .primary { padding: 0.35rem 0.9rem; font-size: 0.9rem; }
+.pair .legend { margin-bottom: 0.6rem; }
+
+/* The two genes have a colour each, which no verdict wears. */
+.like {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.15rem;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.like-first { background: color-mix(in srgb, var(--c-main) 22%, transparent); color: color-mix(in srgb, var(--c-main) 70%, var(--ink)); }
+.like-second { background: var(--c-older); color: var(--surface); }
+.like-neither { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--grey); }
+.gene-chip { padding: 0 0.45rem; font-size: 0.78rem; white-space: nowrap; }
+
+.pair-table { width: auto; font-size: 0.86rem; }
+.pair-table th, .pair-table td { padding: 0.22rem 0.7rem 0.22rem 0; border-bottom: 0; white-space: nowrap; }
+.pair-table thead th { vertical-align: bottom; }
+.pair-table thead .hint { margin-left: 0.3rem; }
+.pair-table .like-head { text-align: left; }
+.pair-table .like-positions th { font-weight: 400; font-size: 0.74rem; color: var(--muted); text-align: right; }
+.pair-table .like-positions td { padding: 0 1px; text-align: center; font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pair-table .like-reference th { font-weight: 500; color: var(--muted); text-align: right; }
+.pair-table .like-reference :is(th, td) { padding-top: 1px; padding-bottom: 1px; }
+.pair-table .like-reference:last-child :is(th, td) { padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+.pair-table :is(.like-cell, .like-reference td) { width: 1.7rem; padding-left: 1px; padding-right: 1px; text-align: center; }
+.pair-table .like-head { padding-right: 1.2rem; }
+.pair-table tbody th { font-weight: 500; }
+.pair-row.open-question th .pair-name { font-weight: 700; }
+.pair-row:not(.open-question) > :not(.like-cell) { opacity: 0.62; }
+.pair-row:hover > * { background: color-mix(in srgb, var(--ink) 4%, transparent); opacity: 1; }
+.pair-row.moving > th { box-shadow: inset 3px 0 0 var(--accent); padding-left: 0.5rem; }
+.pair-name { border: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-family: var(--mono); cursor: pointer; }
+.pair-name::before { content: "▸ "; color: var(--muted); font-size: 0.8em; }
+.pair-name[aria-expanded=true]::before { content: "▾ "; }
+.fit-other { color: var(--c-older); font-weight: 650; }
+.fit-equal { color: var(--ink); }
+.two { display: inline-flex; gap: 0.35rem; align-items: baseline; font-variant-numeric: tabular-nums; }
+.two i { font-style: normal; color: var(--muted); }
+.two.same { color: var(--muted); }
+.mark { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: var(--v); background: color-mix(in srgb, var(--v) var(--tint), transparent); font-size: 0.8rem; font-weight: 800; }
+.mark i { font-style: normal; }
+.pair-table td.changes { box-shadow: inset 0 -2px 0 var(--accent); }
+.pair-table td > i { font-style: normal; color: var(--muted); }
+.move { padding: 0.12rem 0.6rem; font-size: 0.8rem; font-family: var(--mono); }
+.move.chosen { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* ---- An allele under both references ---- */
+.pair-detail[hidden] { display: none; }
+.pair-detail > td { padding: 0.2rem 0 0.9rem; white-space: normal; }
+.under { position: sticky; left: 0; box-sizing: border-box; width: calc(var(--frame, 100%) - 1px); }
+.under p { margin: 0 0 0.4rem; font-size: 0.85rem; }
+.under-rows { overflow-x: auto; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); font-family: var(--mono); font-size: 0.8rem; line-height: 1.55; }
+.under-rows:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.under-line { display: flex; white-space: pre; }
+.under-name { position: sticky; left: 0; flex: none; width: 13.5rem; overflow: hidden; text-overflow: ellipsis; padding-right: 0.8rem; background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); color: var(--muted); }
+.under-allele { font-weight: 700; }
+.under-allele .under-name { color: var(--ink); }
+.under-ruler { color: var(--muted); font-size: 0.72rem; }
+.under-ruler .under-seq { font-size: 0.8rem; }
+.under-seq b { border-radius: 2px; padding: 0; min-width: 0; height: auto; display: inline; font-size: inherit; }
+.pair-table .like-cell + td:not(.like-cell) { padding-left: 0.9rem; }

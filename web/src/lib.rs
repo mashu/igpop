@@ -327,6 +327,7 @@ pub async fn run(job: Object, on_progress: Function) -> Result<JsValue, JsValue>
     config.candidate_marker = text(&job, "marker").unwrap_or_else(|| "_S".to_string());
     config.paralog_check = flag(&job, "paralog");
     config.place_unknown = flag(&job, "placeUnknown");
+    config.remap = flag(&job, "remap");
     config.prefix = "igpop".to_string();
 
     let failed = |e: anyhow::Error| JsValue::from_str(&format!("{e:#}"));

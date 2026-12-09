@@ -6,10 +6,12 @@ import { $, download, el, hint, plural, selectTab } from './dom.js?v=BUILD';
 import { haplotypePanel } from './haplotype.js?v=BUILD';
 import { CONFIRM, RUN_LIMIT, applyLimit, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
 import { renderData, renderFiles, renderMethod } from './pages.js?v=BUILD';
+import { loadPlacement, otherGene, otherWords, showPair } from './placement.js?v=BUILD';
 import { loadPopulations } from './populations.js?v=BUILD';
 import { alleleTable, gridLegend, loadPositions, positionsSummary, referenceWords } from './positions.js?v=BUILD';
 import { renderReport } from './report.js?v=BUILD';
 import { emit, isCandidate, on, show, state } from './state.js?v=BUILD';
+import { distances, tree, twoGroups } from './tree.js?v=BUILD';
 import { given, number, parseAlignments, parseTSV } from './tsv.js?v=BUILD';
 import { changeWords, detailSection, scoreWords, variantTable } from './variants.js?v=BUILD';
 import { HAPLOTYPES, PLACEMENTS, ROUTES, VERDICTS, badge, chips, idWords, scoreText } from './words.js?v=BUILD';
@@ -35,6 +37,7 @@ export function display(files, warnings, summary = [], saved = null) {
   }
   loadPopulations(files);
   loadPositions(files);
+  loadPlacement(files);
   state.alignments = parseAlignments(files['alignments.txt']);
   rememberVerdicts(files);
   state.verdict = '';
@@ -278,7 +281,8 @@ export function renderAlleles() {
     return;
   }
   const order = $('f-order').value;
-  if (order) {
+  const alike = order === 'alike';
+  if (order && !alike) {
     // By weakest score: one table of all genes, which share no positions;
     // alleles without a score come last.
     const key = (a) => (given(a.min_score) ? Number(a.min_score) : NaN);
@@ -296,12 +300,22 @@ export function renderAlleles() {
     genes.get(allele.gene).push(allele);
   }
   for (const [gene, alleles] of genes) {
-    const all = state.alleles.filter((a) => a.gene === gene).length;
+    const all = state.alleles.filter((a) => a.gene === gene && a.locus_status !== 'low_identity');
     const summary = positionsSummary(gene);
+    // Ordered by likeness, the alleles stand in the order of their tree.
+    const drawn = alike && alleles.length > 2 && summary ? tree(distances(gene, alleles)) : null;
+    const groups = summary ? twoGroups(distances(gene, all)) : null;
     list.append(el('section', { class: 'gene' },
       el('header', {}, el('h3', { text: gene }),
-        el('p', { class: 'muted', text: `${summary || plural(all, 'allele')}${alleles.length < all ? ` · ${alleles.length} of ${all} shown` : ''}` })),
-      alleleTable(gene, alleles, ROW)));
+        el('p', { class: 'muted', text: `${summary || plural(all.length, 'allele')}${alleles.length < all.length ? ` · ${alleles.length} of ${all.length} shown` : ''}` }),
+        groups ? el('p', { class: 'two-groups' },
+          el('b', { text: 'Two groups of alleles. ' }),
+          `${groups.sizes[0]} and ${groups.sizes[1]} alleles that differ from each other at ${groups.apart} or more of these positions, far more than alleles within a group. `,
+          hint('What this can mean', el('span', { class: 'help-text' },
+            el('span', { text: 'Alleles of one gene usually differ from each other at one or two positions. Two groups that are several positions apart, with nothing in between, are what the alleles of two separate genes look like when both carry the same name: a duplicated gene, or a gene the reference genome has in one copy and many people in two.' }),
+            el('span', { text: 'It can also be two old lineages of one gene. The population data cannot tell these apart; the tab "Genes in question" shows whether one group fits another gene of the list better.' }))),
+          alike ? null : el('button', { type: 'button', class: 'link', text: 'Order the alleles by likeness', onclick: () => { $('f-order').value = 'alike'; renderAlleles(); } })) : null),
+      alleleTable(gene, drawn ? drawn.order.map((k) => alleles[k]) : alleles, ROW, drawn ? drawn.lines : null)));
   }
 }
 
@@ -318,6 +332,15 @@ function hapPill(allele) {
 function routeTag(allele) {
   const route = ROUTES[allele.supported_by];
   return route && allele.verdict === 'supported' ? el('span', { class: 'route', title: route.help, text: route.label }) : null;
+}
+
+/** How an allele was placed, where not cleanly. Where the run compared
+ *  it with the other gene, this leads to the comparison. */
+function placementPill(allele) {
+  const info = PLACEMENTS[allele.locus_status];
+  const other = otherGene(allele.allele_name);
+  if (!other) return el('span', { class: 'pill p-unclean', title: info.help, text: info.label });
+  return el('button', { type: 'button', class: 'pill p-unclean', title: `${info.help} Select to compare it on ${allele.gene} and ${other}.`, text: `Fits ${other} too`, onclick: () => showPair(allele.allele_name) });
 }
 
 /** Why an allele is not supported, as short as a row allows: the first
@@ -345,7 +368,7 @@ const ROW = {
     reasons(allele),
     hapPill(allele),
     allele.locus_status && allele.locus_status !== 'ok' && PLACEMENTS[allele.locus_status]
-      ? el('span', { class: 'pill p-unclean', title: PLACEMENTS[allele.locus_status].help, text: PLACEMENTS[allele.locus_status].label }) : null,
+      ? placementPill(allele) : null,
     given(allele.build) && allele.build !== state.build ? el('span', { class: 'tag', title: `This gene is not on ${state.build}: the allele was judged with the data of ${allele.build}.`, text: allele.build }) : null),
   detail: alleleDetail,
 };
@@ -361,7 +384,10 @@ function placementNote(allele) {
       const [own, other] = [Number(at.score), Number(at.best_other_score)];
       lines.push(`Compared with every gene of the list, this sequence fits ${at.best_other_gene} ${other > own ? 'better than' : 'exactly as well as'} ${allele.gene}, the gene of its name (alignment score ${other} against ${own}; ${(100 * Number(at.identity)).toFixed(1)}% identical to ${allele.gene}). `);
     } else lines.push(`This sequence fits another gene of the list at least as well as ${allele.gene}. `);
-    lines.push(`It was still compared with ${allele.gene} and judged, but read the verdict with care: the two genes are near-identical copies, so a difference seen here may be the normal sequence of the other gene, and the short reads of the population data are often assigned to the wrong copy as well. If the sequence belongs to the other gene, give it that gene's name and run again.`);
+    lines.push(`It was still compared with ${allele.gene} and judged, but read the verdict with care: the two genes are near-identical copies, so a difference seen here may be the normal sequence of the other gene, and the short reads of the population data are often assigned to the wrong copy as well.`);
+    const there = otherWords(allele.allele_name);
+    if (there) lines.push(' ', there, ' ', el('button', { type: 'button', class: 'link', text: 'Compare it on both genes', onclick: () => showPair(allele.allele_name) }));
+    else lines.push(' If the sequence belongs to the other gene, give it that gene\'s name and run again.');
   } else if (allele.locus_status === 'low_identity') {
     lines.push(`The sequence is ${at && given(at.identity) ? `only ${(100 * Number(at.identity)).toFixed(1)}% identical` : 'too different'} to ${allele.gene}, so no differences were called. Check that the name is right, or that the sequence is complete and in one piece.`);
   } else lines.push(PLACEMENTS[allele.locus_status].help);

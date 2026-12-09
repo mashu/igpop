@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/allele.css?v=BUILD">
   <link rel="stylesheet" href="css/alignment.css?v=BUILD">
   <link rel="stylesheet" href="css/positions.css?v=BUILD">
+  <link rel="stylesheet" href="css/placement.css?v=BUILD">
   <link rel="stylesheet" href="css/pages.css?v=BUILD">
   <link rel="stylesheet" href="css/report.css?v=BUILD">
 </head>
@@ -181,6 +182,7 @@
 
       <div class="tabs" role="tablist" aria-label="Result views">
         <button role="tab" id="tab-alleles" aria-controls="view-alleles" aria-selected="true">Alleles</button>
+        <button role="tab" id="tab-placement" aria-controls="view-placement" aria-selected="false" tabindex="-1" hidden>Genes in question</button>
         <button role="tab" id="tab-data" aria-controls="view-data" aria-selected="false" tabindex="-1">Data used</button>
         <button role="tab" id="tab-method" aria-controls="view-method" aria-selected="false" tabindex="-1">Score and checks</button>
         <button role="tab" id="tab-report" aria-controls="view-report" aria-selected="false" tabindex="-1">Report</button>
@@ -204,6 +206,7 @@
           <label>Order
             <select id="f-order">
               <option value="">by gene</option>
+              <option value="alike">by gene, alike alleles together</option>
               <option value="low">weakest score first</option>
               <option value="high">strongest score first</option>
             </select>
@@ -260,6 +263,7 @@
         <p id="count" class="sr" aria-live="polite"></p>
         <div id="alleles"></div>
       </div>
+      <div id="view-placement" role="tabpanel" aria-labelledby="tab-placement" hidden></div>
       <div id="view-data" role="tabpanel" aria-labelledby="tab-data" hidden></div>
       <div id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden></div>
       <div id="view-report" role="tabpanel" aria-labelledby="tab-report" hidden></div>

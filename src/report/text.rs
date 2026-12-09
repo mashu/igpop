@@ -421,6 +421,14 @@ pub(super) fn write_report(r: &View) -> String {
         ),
         ("final.fasta", "the sequences of the alleles of the final table, as they were given"),
         (
+            "other_genes.tsv",
+            "written when an allele fits another gene at least as well as its own: every allele of the two genes, placed and judged on both",
+        ),
+        (
+            "other_genes.txt",
+            "the same alleles under the references of both genes, base under base",
+        ),
+        (
             "variants.tsv",
             "one row per difference from the reference genome, with all population evidence",
         ),

@@ -18,6 +18,7 @@ export async function handleFiles(fileList) {
       state.prefix = file.name.slice(0, -suffix.length - 1);
     }
     state.fasta = null;
+    state.job = null;
     if (!loaded['alleles.tsv']) return fail('To browse earlier results, include the .alleles.tsv file (and .variants.tsv and .populations.tsv for the evidence).');
     return display(loaded, []);
   }

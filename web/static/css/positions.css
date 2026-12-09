@@ -13,6 +13,8 @@
 .gene > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin-bottom: 0.7rem; }
 .gene h3 { margin: 0; font-family: var(--mono); font-size: 1.05rem; }
 .gene > header p { margin: 0; font-size: 0.86rem; }
+.gene > header .two-groups { flex-basis: 100%; margin-top: 0.3rem; padding: 0.35rem 0.7rem; border-radius: 8px; background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--ink); }
+.two-groups .hint, .two-groups .link { margin-left: 0.3rem; }
 .pos-legend { margin: 0.2rem 0 0.9rem; }
 .pos-legend .key .pos-cell { display: inline-grid; place-items: center; font-family: var(--mono); font-size: 0.78rem; }
 
@@ -29,7 +31,7 @@
   font-size: 0.82rem;
 }
 .positions > * > tr > :is(th, td) { padding: 0; border: 0; text-transform: none; letter-spacing: 0; font-family: var(--mono); }
-.positions > * > tr > th:first-child {
+.positions > * > tr > .pos-label {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -39,17 +41,17 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.positions > thead > tr > th:first-child { font-family: inherit; color: var(--muted); font-size: 0.92em; vertical-align: bottom; text-align: right; padding-right: 0.9rem; }
+.positions > thead > tr > .pos-label { font-family: inherit; color: var(--muted); font-size: 0.92em; vertical-align: bottom; text-align: right; padding-right: 0.9rem; }
 
 /* The rsID of a position, read upwards. */
-.pos-ids > th:not(:first-child) {
+.pos-ids > th:not(.pos-label) {
   vertical-align: bottom;
   padding-bottom: 0.3rem;
   font-size: 0.74rem;
   font-weight: 500;
   white-space: nowrap;
 }
-.pos-ids > th:not(:first-child) > * { writing-mode: vertical-rl; transform: rotate(180deg); }
+.pos-ids > th:not(.pos-label) > * { writing-mode: vertical-rl; transform: rotate(180deg); }
 .pos-ids > th.over > * { color: var(--ink); font-weight: 700; }
 .pos-numbers > td { text-align: center; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pos-reference > :is(th, td) { color: var(--ink); font-weight: 600; }
@@ -97,7 +99,7 @@
   position: sticky;
   left: 0;
   box-sizing: border-box;
-  width: calc(var(--frame, 100%) - 4px);
+  width: calc(var(--frame, 100%) - 4px - var(--tree, 0px));
   overflow-x: auto;
   margin: 0.2rem 0 0.9rem;
   padding: 0 1.1rem 1rem;
@@ -156,3 +158,9 @@ td.pos-cell.over { outline: 2px solid var(--ink); outline-offset: 1px; }
 }
 .tip-close:hover { color: var(--ink); border-color: var(--ink); }
 .pos-tip .tip-rows { grid-template-columns: minmax(8rem, 16rem) 5.5rem minmax(max-content, 1fr) max-content; }
+
+/* ---- The tree before the names, when the alleles are ordered by likeness ---- */
+.positions.with-tree { --tree: 4.6rem; }
+.positions > * > tr > td.pos-tree { position: relative; width: 4.4rem; min-width: 4.4rem; }
+.pos-tree > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pos-tree line { stroke: var(--muted); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linecap: square; }
