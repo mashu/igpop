@@ -249,13 +249,19 @@ places it there (`--remap`, or an alias table).
 | `alignment_score`, `identity`, `n_variants`, `unsupported`, `min_score`, `verdict`, `supported_by`, `hap_status`, `hap_exact`, `variants_str` | On the gene it is placed on: alignment score and identity, number of differences, how many of them are not supported, the lowest score among them, the verdict, the haplotype check and the chromosomes with exactly its sequence, and the differences. |
 | `other_...` | The same columns on the other gene. |
 
-`other_genes.txt` shows each of these alleles under both references. A
-line `>allele<TAB>gene<TAB>other_gene<TAB>n<TAB>m` is followed by three
-rows of equal length: the reference of its gene, the allele as it was
-given, the reference of the other gene, base under base, with `-` where
-one of the three has no base. `n` and `m` are the numbers of bases of the
-two genes that lie before the first base of their rows, so that
-positions can be compared between alleles.
+`other_genes.txt` has two kinds of blocks, each read base under base in
+the direction of the gene, with `-` where a row has no base.
+
+- `=gene<TAB>other_gene<TAB>m`, followed by two rows: the first gene from
+  its first base to its last, and the second gene under it. `m` is the
+  number of bases of the second gene that lie before the first base of
+  its row. This one alignment of the two references gives the positions
+  at which the genes differ; the web app reads every allele of both genes
+  in its columns.
+- `>allele<TAB>gene<TAB>other_gene<TAB>n<TAB>m`, followed by three rows:
+  the reference of its gene, the allele as it was given, the reference of
+  the other gene. `n` and `m` are the numbers of bases of the two genes
+  that lie before the first base of their rows.
 
 ## `<prefix>.score_model.tsv`
 

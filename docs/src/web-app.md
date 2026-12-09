@@ -438,11 +438,18 @@ Near-identical copies of a gene cannot always be told apart by name. When
 an allele fits another gene at least as well as the one it is placed on,
 the tab **Genes in question** appears. It has one table for every two
 such genes, with every allele of both, the alleles in question first.
+A pair stays listed after its alleles were placed on the gene they fit
+better: its heading then says how many alleles named after one gene are
+placed on the other. For an allele that fits its own gene, the values
+after the arrows only show how much worse it would do on the other gene.
 The label "Fits ... too" in the row of an allele leads here.
 
 - **Genes differ at.** The positions at which the references of the two
   genes differ, and what each allele has there, in the colour of the gene
-  it agrees with. An allele that should be on the other gene has the
+  it agrees with. The two references are laid under each other once, and
+  every allele is read on the gene it is placed on, so all alleles stand
+  in the same columns; where one gene has bases the other lacks, each of
+  them is a column, marked `+`. An allele that should be on the other gene has the
   colour of that gene throughout; an allele with both colours is a
   mixture of the two, as a chimera or a gene conversion would be; rows of
   one colour under the name of the other gene show a group of alleles

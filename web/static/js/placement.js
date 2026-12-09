@@ -17,6 +17,8 @@ import { VERDICTS, scoreText, sortGenes } from './words.js?v=BUILD';
 // The alleles of the comparison by name, and the alleles marked to be
 // placed on another gene: name -> gene.
 let others = new Map();
+// The references of two genes under each other, by `first|second`.
+let references = new Map();
 const moves = new Map();
 // The alleles whose three rows are on display.
 const unfolded = new Set();
@@ -27,8 +29,13 @@ export function loadPlacement(files) {
   moves.clear();
   unfolded.clear();
   for (const row of files['other_genes.tsv'] ? parseTSV(files['other_genes.tsv']) : []) others.set(row.allele_name, row);
+  references = new Map();
   const lines = (files['other_genes.txt'] || '').split('\n');
   lines.forEach((line, at) => {
+    if (line.startsWith('=')) {
+      const [first, second, before = '0'] = line.slice(1).split('\t');
+      references.set(`${first}|${second}`, { first, second, rows: [lines[at + 1] || '', lines[at + 2] || ''], before: Number(before) });
+    }
     if (!line.startsWith('>')) return;
     const [name, , , first = '0', second = '0'] = line.slice(1).split('\t');
     const row = others.get(name);
@@ -77,7 +84,8 @@ export function otherWords(name) {
 function pairs() {
   const found = new Map();
   for (const row of others.values()) {
-    const [first, second] = [row.gene, row.other_gene].sort(sortGenes);
+    // In the order the run laid the two references under each other.
+    const [first, second] = references.has(`${row.other_gene}|${row.gene}`) ? [row.other_gene, row.gene] : references.has(`${row.gene}|${row.other_gene}`) ? [row.gene, row.other_gene] : [row.gene, row.other_gene].sort(sortGenes);
     const key = `${first}|${second}`;
     if (!found.has(key)) found.set(key, { first, second, rows: [] });
     found.get(key).rows.push(row);
@@ -90,29 +98,67 @@ function pairs() {
   return [...found.values()].sort((x, y) => y.rows.filter(inQuestion).length - x.rows.filter(inQuestion).length || sortGenes(x.first, y.first));
 }
 
+/** What an allele has at every position of the gene it is placed on:
+ *  position -> base (`-` where it lacks the base), and the bases it has
+ *  after a position that the gene lacks. Positions count from 1 at the
+ *  first base of the gene. */
+function onItsGene(row) {
+  const bases = new Map();
+  const extra = new Map();
+  let position = row.linked.offsets[0];
+  const { own, allele } = row.linked;
+  for (let c = 0; c < own.length; c += 1) {
+    if (own[c] !== '-') {
+      position += 1;
+      bases.set(position, allele[c]);
+    } else if (allele[c] !== '-') extra.set(position, (extra.get(position) || '') + allele[c]);
+  }
+  return { bases, extra };
+}
+
 /** The positions at which the two genes of a pair differ, and what every
- *  allele has there. A position is counted along the first gene; a base
- *  only the second gene has comes after the position before it. Returns
- *  the positions in order, each { label, first, second, of: name -> base }. */
+ *  allele has there. The two references are laid under each other once,
+ *  by the run, and every allele is read on the gene it is placed on, so
+ *  that all alleles stand in the same columns. A position is counted
+ *  along the first gene; bases only the second gene has come after the
+ *  position before them. Returns the positions in order, each
+ *  { label, first, second, of: name -> base }. */
 function differing(pair) {
-  const columns = new Map();
+  const reference = references.get(`${pair.first}|${pair.second}`);
+  if (!reference) return [];
+  const [a, b] = reference.rows;
+  const columns = [];
+  // Where the walk stands in each gene, and how many bases of the other
+  // gene have gone by since without a base of this one.
+  const at = { first: 0, second: reference.before, firstGap: 0, secondGap: 0 };
+  for (let c = 0; c < a.length; c += 1) {
+    if (a[c] !== '-') { at.first += 1; at.firstGap = 0; } else at.firstGap += 1;
+    if (b[c] !== '-') { at.second += 1; at.secondGap = 0; } else at.secondGap += 1;
+    if (a[c] === b[c]) continue;
+    columns.push({
+      label: at.firstGap ? (at.firstGap === 1 ? `${at.first}+` : '+') : String(at.first),
+      first: a[c],
+      second: b[c],
+      where: { first: [at.first, at.firstGap], second: [at.second, at.secondGap] },
+      of: new Map(),
+    });
+  }
   for (const row of pair.rows) {
     if (!row.linked) continue;
-    const mine = row.gene === pair.first;
-    const [a, b] = mine ? [row.linked.own, row.linked.other] : [row.linked.other, row.linked.own];
-    let position = row.linked.offsets[mine ? 0 : 1];
-    let extra = 0;
-    for (let c = 0; c < a.length; c += 1) {
-      if (a[c] !== '-') { position += 1; extra = 0; } else extra += 1;
-      // Where both genes lack a base only the allele has one: not a
-      // difference between the genes.
-      if (a[c] === b[c]) continue;
-      const key = position + extra / 1000;
-      if (!columns.has(key)) columns.set(key, { key, label: extra ? `${position}+` : String(position), first: a[c], second: b[c], of: new Map() });
-      columns.get(key).of.set(row.allele_name, row.linked.allele[c]);
+    const { bases, extra } = onItsGene(row);
+    const mine = row.gene === pair.first ? 'first' : 'second';
+    const covered = [...bases.keys()];
+    const [from, to] = [Math.min(...covered), Math.max(...covered)];
+    for (const column of columns) {
+      const [position, gap] = column.where[mine];
+      if (position < from || position > to) continue;
+      // A base of its gene, or the place after it where only the other
+      // gene has bases: the allele has one there only if it has more
+      // than its gene.
+      column.of.set(row.allele_name, gap ? (extra.get(position) || '')[gap - 1] || '-' : bases.get(position));
     }
   }
-  return [...columns.values()].sort((x, y) => x.key - y.key);
+  return columns;
 }
 
 const likeness = (base, column) => (base === column.first ? 'first' : base === column.second ? 'second' : 'neither');
@@ -188,7 +234,8 @@ function pairSection(pair) {
       el('th', { scope: 'col', colspan: Math.max(1, pair.columns.length), class: 'like-head', text: 'Genes differ at' }),
       el('th', { scope: 'col' }, 'Differences', hint('What the arrows mean', el('span', { class: 'help-text' },
         el('span', { text: 'Each of these columns gives two values: for the gene the allele is placed on, and, after the arrow, for the other gene of the pair.' }),
-        el('span', { text: 'On the other gene the allele is judged by its own differences and by its whole sequence on phased chromosomes. The run that places it there also judges it by the reference bases at the variable positions of that gene, and fits the score again, so a verdict can still come out differently.' })))),
+        el('span', { text: 'On the other gene the allele is judged by its own differences and by its whole sequence on phased chromosomes. The run that places it there also judges it by the reference bases at the variable positions of that gene, and fits the score again, so a verdict can still come out differently.' }),
+        el('span', { text: 'For an allele that fits its own gene, the values after the arrow show how much worse it would do on the other gene: its companions are listed for the pattern in the columns before, not because they should move.' })))),
       el('th', { scope: 'col', text: 'Weakest score' }),
       el('th', { scope: 'col', text: 'Verdict' }),
       el('th', { scope: 'col', title: 'Phased chromosomes that carry exactly this sequence', text: 'On chromosomes' })),
@@ -224,7 +271,7 @@ function pairSection(pair) {
       }) : el('td', { class: 'muted', text: 'the references are identical where the alleles reach' }),
       el('td', {}, both(row.n_variants, row.other_n_variants, `${row.unsupported} not supported on ${row.gene}, ${row.other_unsupported} on ${row.other_gene}`)),
       el('td', {}, both(scoreOf(row.min_score), scoreOf(row.other_min_score))),
-      el('td', { class: row.verdict === row.other_verdict ? '' : 'changes' }, verdictMark(row.verdict), el('i', { 'aria-hidden': 'true', text: ' → ' }), verdictMark(row.other_verdict)),
+      el('td', { class: row.verdict !== row.other_verdict && inQuestion(row) ? 'changes' : '' }, verdictMark(row.verdict), el('i', { 'aria-hidden': 'true', text: ' → ' }), verdictMark(row.other_verdict)),
       el('td', {}, both(given(row.hap_exact) ? Number(row.hap_exact).toLocaleString('en') : '–', given(row.other_hap_exact) ? Number(row.other_hap_exact).toLocaleString('en') : '–')));
     const detail = el('tr', { class: 'pair-detail', hidden: !unfolded.has(row.allele_name) }, el('td', { colspan: 8 + Math.max(1, pair.columns.length) }, unfolded.has(row.allele_name) && row.linked ? linkedRows(row) : null));
     name.addEventListener('click', () => {
@@ -241,9 +288,13 @@ function pairSection(pair) {
     better.length ? `${plural(better.length, 'allele')} fit${better.length === 1 ? 's' : ''} the other gene better` : null,
     open.length - better.length ? `${plural(open.length - better.length, 'allele')} fit${open.length - better.length === 1 ? 's' : ''} both equally` : null,
   ].filter(Boolean).join(', ');
+  // Without an allele in question the pair is here because alleles named
+  // after one of the genes were placed on the other.
+  const away = pair.rows.filter((row) => row.allele_name.split('*')[0] !== row.gene).length;
+  const why = said || (away ? `${plural(away, 'allele')} named after one of these genes ${away === 1 ? 'is' : 'are'} placed on the other, where ${away === 1 ? 'it fits' : 'they fit'} better` : 'no allele in question');
   return el('section', { class: 'gene pair', 'data-pair': `${pair.first}|${pair.second}` },
     el('header', {}, el('h3', { text: `${pair.first} and ${pair.second}` }),
-      el('p', { class: 'muted', text: `${said || 'no allele in question'} · the references differ at ${plural(pair.columns.length, 'position')} · ${plural(pair.rows.length, 'allele')} on the two genes` })),
+      el('p', { class: 'muted', text: `${why} · the references differ at ${plural(pair.columns.length, 'position')} · ${plural(pair.rows.length, 'allele')} on the two genes` })),
     el('p', { class: 'legend' }, key('like-first', `as ${pair.first}`), key('like-second', `as ${pair.second}`), key('like-neither', 'as neither')),
     keepWidth(el('div', { class: 'scroll' }, el('table', { class: 'pair-table' }, head, body))));
 }

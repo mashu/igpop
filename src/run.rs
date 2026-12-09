@@ -27,6 +27,8 @@ struct Stage {
     placed: Vec<Placed>,
     /// The alleles whose gene is in question, placed on the other gene.
     elsewhere: Vec<locus::Elsewhere>,
+    /// The pairs of genes these alleles are compared on.
+    pairs: Vec<locus::GenePair>,
     sources: Sources,
 }
 
@@ -163,12 +165,13 @@ impl<'a> Session<'a> {
                 }
             }
             placed.sort_by(|a, b| a.allele.cmp(&b.allele));
-            let elsewhere = locus::elsewhere(&members, &placed, &windows, &options)?;
+            let compared = locus::elsewhere(&members, &placed, &windows, &options)?;
             stages.push(Stage {
                 build: build.clone(),
                 windows,
                 placed,
-                elsewhere,
+                elsewhere: compared.alleles,
+                pairs: compared.pairs,
                 sources: data.sources,
             });
         }
@@ -221,6 +224,7 @@ impl<'a> Session<'a> {
             windows: Vec<locus::Window>,
             placed: Vec<Placed>,
             elsewhere: Vec<locus::Elsewhere>,
+            pairs: Vec<locus::GenePair>,
             ev: Evidence,
         }
         let mut loaded = Vec::new();
@@ -232,6 +236,7 @@ impl<'a> Session<'a> {
                 windows: stage.windows,
                 placed: stage.placed,
                 elsewhere: stage.elsewhere,
+                pairs: stage.pairs,
                 ev,
             });
         }
@@ -473,7 +478,8 @@ impl<'a> Session<'a> {
                 })
                 .collect();
             files.push(("other_genes.tsv", tables::other_genes_table().render(&rows)));
-            files.push(("other_genes.txt", tables::other_genes_text(&rows)));
+            let pairs: Vec<&locus::GenePair> = loaded.iter().flat_map(|l| &l.pairs).collect();
+            files.push(("other_genes.txt", tables::other_genes_text(&rows, &pairs)));
         }
         if config.score_points && !model.points.is_empty() {
             files.push(("score_points.tsv", tables::points_table(&model)?));
