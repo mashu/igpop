@@ -252,7 +252,14 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   listed when the allele is opened.
 - **Pointing at a base** shows which datasets carry it, on how many of the
   chromosomes they examined, with its lowest plausible frequency and its
-  score. For a reference base it also names the alleles that differ there.
+  score. The lowest plausible frequency is that of one population, the one
+  in which the base is most firmly established; that population is marked
+  with ▸. The frequency is not held against a limit itself: the verdict
+  follows the score, and the line under the two numbers says which
+  frequency reaches the limit of the score in this analysis. A frequency
+  is printed as 100% only if every chromosome carries the base; a value
+  just below is written out, as 99.998%.
+  For a reference base it also names the alleles that differ there.
   The box goes when the pointer leaves the table or the page is scrolled,
   and it has a button to close it, for screens that are touched. With the
   keyboard, the arrow keys move from base to base, Enter opens the allele
@@ -311,7 +318,8 @@ Pointing at a difference in the table (its description or its frequency
 line) shows a short summary: how many chromosomes carry it in each dataset
 that has seen it, the three populations where it is most frequent, the
 datasets that looked for it and did not see it, the lowest plausible
-frequency and the score. The full evidence opens with "show".
+frequency and the score, with the population it comes from marked in the
+same way. The full evidence opens with "show".
 
 In an opened allele, "show" in the Details column of a difference (or a click
 on it in the alignment) shows:
@@ -369,7 +377,7 @@ A yes/no verdict needs a cut, and no cut is given by the data. The field
 0.1 from 0 to 100; the slider under it covers 0 to 20. The analysis runs
 with 2. Under the slider the app says what the chosen limit means:
 
-- the support at which the score reaches it (0.42% for 2 in the IGHV
+- the support at which the score reaches it (0.41% for 2 in the IGHV
   example, 2.7% for 10),
 - the share of all possible single-base changes that score this high,
   which is how often an arbitrary change would pass,

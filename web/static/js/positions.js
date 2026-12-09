@@ -8,10 +8,10 @@
 import { el, hint, keepWidth, plural } from './dom.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
 import { given, parseBlock, parseTSV } from './tsv.js?v=BUILD';
-import { populations } from './populations.js?v=BUILD';
+import { populations, supportFrom } from './populations.js?v=BUILD';
 import { branches } from './tree.js?v=BUILD';
-import { barWidth } from './variants.js?v=BUILD';
-import { VERDICTS, badge, chips, percent, scoreText } from './words.js?v=BUILD';
+import { barWidth, supportFoot } from './variants.js?v=BUILD';
+import { VERDICTS, badge, chips, percent } from './words.js?v=BUILD';
 
 const COMPLEMENT = { A: 'T', C: 'G', G: 'C', T: 'A' };
 
@@ -66,24 +66,28 @@ const isReference = (cell) => cell.carries === 'reference';
 function carriers(cell) {
   const lines = [];
   const without = [];
+  const line = (name, ac, an, estimated, cls = '') => lines.push(
+    el('span', { class: `tip-name ${cls}`, text: name }),
+    el('span', { class: 'tip-track' }, el('i', { style: `width:${barWidth(ac / an)}` })),
+    el('span', { class: 'tip-count', text: `${estimated ? '~' : ''}${ac.toLocaleString('en')} of ${an.toLocaleString('en')}` }),
+    el('span', { class: 'tip-share', text: percent(ac / an) }));
+  // The population that gives the base its support is marked: the whole
+  // dataset if it is one population, otherwise a line of its own.
+  const support = supportFrom(cell);
   for (const from of populations(cell)) {
     const best = from.rows.reduce((top, row) => (row.an && row.ac / row.an > top.ac / top.an ? row : top), { ac: 0, an: 1 });
     const [name, ac, an] = from.total ? [from.source, from.total.ac, from.total.an] : [`${from.source}: ${best.name}`, best.ac, best.an];
     if (!(ac > 0)) { without.push(from.source); continue; }
-    lines.push(
-      el('span', { class: 'tip-name', text: name }),
-      el('span', { class: 'tip-track' }, el('i', { style: `width:${barWidth(ac / an)}` })),
-      el('span', { class: 'tip-count', text: `${from.total ? '' : '~'}${ac.toLocaleString('en')} of ${an.toLocaleString('en')}` }),
-      el('span', { class: 'tip-share', text: percent(ac / an) }));
+    const mine = support && support.source === from.source ? from.rows.find((row) => row.name === support.group) : null;
+    const whole = mine && mine.ac === ac && mine.an === an;
+    line(name, ac, an, !from.total, whole ? 'tip-best' : '');
+    if (mine && !whole) line(mine.name, mine.ac, mine.an, mine.estimated, 'tip-best tip-sub');
   }
-  const support = Number(cell.support);
   return el('span', { class: 'people-tip' },
     lines.length ? el('span', { class: 'tip-rows' }, lines) : el('span', { text: cell.verdict === 'not_assessed' ? 'No population data could be read for this position.' : 'No dataset has seen this base at this position.' }),
     without.length && lines.length ? el('span', { class: 'tip-none', text: `Not seen in: ${without.join('; ')}.` }) : null,
     lines.length ? el('span', { class: 'tip-none', text: 'Chromosomes that carry this base, of those examined. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
-    support > 0 || given(cell.score) ? el('span', { class: 'tip-foot' },
-      support > 0 ? el('span', {}, 'Lowest plausible frequency ', el('b', { text: percent(support) })) : el('span', { text: 'Never seen' }),
-      given(cell.score) ? el('span', {}, 'Score ', el('b', { text: scoreText(Number(cell.score)) })) : null) : null);
+    supportFoot(cell));
 }
 
 /** How the judged bases of some alleles came out, as counts by verdict. */
