@@ -1,8 +1,9 @@
-// The variable positions of a gene: every allele of the gene at every
-// position where one of them differs from the reference genome by one
-// base. An allele is judged at each of them: by its own base where it
-// differs, by the reference base where it does not. Everything here
-// comes from positions.tsv, one row per judged base.
+// The alleles of a gene as one table: an allele in every row, and in the
+// columns every position where one of them differs from the reference
+// genome by one base. An allele is judged at each of them: by its own
+// base where it differs, by the reference base where it does not. A row
+// opens to show everything about its allele. The judged bases come from
+// positions.tsv, one row per base.
 
 import { el, hint, plural } from './dom.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
@@ -118,19 +119,42 @@ export function referenceWords(allele) {
   return `${where}${carried}${scores.length ? ` (lowest score ${Math.min(...scores) >= 10 ? Math.min(...scores).toFixed(0) : Math.min(...scores).toPrecision(2)})` : ''}${unknown.length ? `; ${unknown.length} could not be looked up for lack of population data, which is not held against the allele` : ''}.`;
 }
 
-/** The grid of a gene: its alleles down, its variable positions across,
- *  one judged base in every cell. `current` is the allele to mark. */
-export function positionsGrid(geneName, current = '') {
-  const gene = state.genes.get(geneName);
-  if (!gene || !gene.order.length) return null;
-  const sites = gene.order;
-  // Alleles too different from the gene have no bases called and no row.
-  const all = state.alleles.filter((a) => a.gene === geneName && a.locus_status !== 'low_identity');
-  // The marked allele comes first, as in the alignment.
-  const alleles = [...all.filter((a) => a.allele_name === current), ...all.filter((a) => a.allele_name !== current)];
+/** What the cells of the table mean, shown once above the genes. */
+export function gridLegend() {
+  const verdicts = new Set([...state.genes.values()].flatMap((gene) => [...gene.cells.values()].flatMap((cells) => [...cells.values()].map((cell) => cell.verdict))));
+  if (!verdicts.size) return null;
+  const key = (cls, words) => el('span', { class: 'key' }, el('b', { class: `pos-cell ${cls}`, text: 'A' }), ` ${words}`);
+  const help = el('span', { class: 'help-text' },
+    el('span', { text: 'Each table is a gene. Each row is an allele, read in the direction of the gene; each column is a position where at least one allele of the gene differs from the reference genome by a single base.' }),
+    el('span', { text: 'Every allele is judged at every one of these positions. Where it differs, its own base is looked up in the population data. Where it does not, the reference base is looked up in the same way: if an allele of this gene is right to differ here, then an allele that keeps the reference base makes a claim too, and that claim is checked.' }),
+    el('span', { text: 'A filled letter is a difference, a pale letter a reference base. The colour is the verdict of that base, and an allele takes the verdict of its weakest base. An empty place is not covered by the allele; a dash is a base changed by an insertion or deletion, which is listed when you open the allele.' }),
+    el('span', { text: 'Point at a base for the populations that carry it. Select an allele to open everything about it: why it has its verdict, each difference with its evidence, the haplotype check and the alignment. The tick before a name puts the allele into your final table or takes it out.' }));
+  return el('p', { class: 'legend pos-legend' },
+    key('pos-differs v-supported', 'difference from the reference'),
+    key('pos-same v-supported', 'reference base, judged because another allele differs'),
+    verdicts.has('inconclusive') ? key('pos-differs v-inconclusive', 'inconclusive') : null,
+    verdicts.has('needs_confirmation') ? key('pos-differs v-needs_confirmation', 'needs confirmation') : null,
+    verdicts.has('not_assessed') ? key('pos-differs v-not_assessed', 'no population data') : null,
+    hint('How to read the tables', help));
+}
+
+/** A table of alleles: one row each, and, for the alleles of one gene,
+ *  a judged base in every cell of its variable positions. A row opens to
+ *  the details of its allele. `geneName` is null for alleles of several
+ *  genes, which share no positions. `parts` says what a row holds beyond
+ *  its name and its bases:
+ *    tick(allele)    the control before the name
+ *    out(allele)     whether the row is shown as left out
+ *    status(allele)  what follows the name: the verdict in words
+ *    notes(allele)   what follows the bases
+ *    detail(allele)  the content of the opened row
+ *    opened          the names of the rows that are open, kept up to date */
+export function alleleTable(geneName, alleles, parts) {
+  const gene = geneName ? state.genes.get(geneName) : null;
+  const sites = gene ? gene.order : [];
   // The alignment says what an allele has where it has no judged base:
   // nothing (not covered) or a missing base (inside a deletion).
-  const block = state.alignments.get(geneName);
+  const block = sites.length ? state.alignments.get(geneName) : null;
   const aln = block ? parseBlock(block) : null;
   const column = new Map(aln ? sites.map((site) => [site.pos, aln.positions.indexOf(site.pos)]) : []);
   const unjudged = (name, site) => {
@@ -146,9 +170,9 @@ export function positionsGrid(geneName, current = '') {
     if (!cell) {
       const kind = unjudged(allele.allele_name, site);
       return [el('b', { text: allele.allele_name }), where,
-        el('span', { text: kind === 'deleted' ? 'This base is missing from the allele. The deletion is judged as a whole, in the table of the allele.'
+        el('span', { text: kind === 'deleted' ? 'This base is missing from the allele. The deletion is judged as a whole: open the allele to see it.'
           : kind === 'uncovered' ? 'The allele does not reach this position, so it is not judged here.'
-            : 'The allele is changed here by an insertion or deletion, which is judged in the table of the allele.' })];
+            : 'The allele is changed here by an insertion or deletion: open the allele to see it.' })];
     }
     const [from, to] = [inGene(site.reference, gene.strand), inGene(cell.query_variant, gene.strand)];
     const others = site.differ.filter((name) => name !== allele.allele_name);
@@ -173,30 +197,57 @@ export function positionsGrid(geneName, current = '') {
     return el('td', { class: `pos-cell ${isReference(cell) ? 'pos-same' : 'pos-differs'} v-${cell.verdict}`, 'data-row': row, 'data-col': col,
       'aria-label': `${base}, ${isReference(cell) ? 'reference base' : 'difference'}, ${(VERDICTS[cell.verdict] || { label: cell.verdict }).label.toLowerCase()}` }, base);
   };
-  const body = alleles.map((allele, row) => el('tr', { class: allele.allele_name === current ? 'current' : '' },
-    el('th', { scope: 'row' },
-      el('i', { class: `aln-verdict v-${allele.verdict}`, title: (VERDICTS[allele.verdict] || { label: '' }).label, 'aria-hidden': 'true' }),
-      allele.allele_name,
-      el('span', { class: 'sr', text: `, ${(VERDICTS[allele.verdict] || { label: allele.verdict }).label}` })),
-    sites.map((site, col) => cellOf(allele, site, row, col))));
-  const table = el('table', { class: 'positions' },
-    el('caption', { class: 'sr', text: `Every allele of ${geneName} at every position where one of them differs from the reference genome` }),
-    el('thead', {},
-      el('tr', { class: 'pos-ids' }, el('th', { scope: 'col', text: 'rsID' }),
+
+  // A row, and under it the row that holds its details once it is opened.
+  const span = sites.length + 3;
+  const rows = alleles.map((allele, row) => {
+    const name = el('button', { type: 'button', class: 'pos-name', 'aria-expanded': 'false', title: 'Show everything about this allele' },
+      el('span', { text: allele.allele_name }));
+    const cells = sites.map((site, col) => cellOf(allele, site, row, col));
+    const line = el('tr', { class: `pos-row v-${allele.verdict}${parts.out(allele) ? ' out' : ''}`, 'data-allele': allele.allele_name },
+      el('th', { scope: 'row' }, el('span', { class: 'pos-lead' }, parts.tick(allele), name)),
+      el('td', { class: 'pos-status' }, parts.status(allele)),
+      cells,
+      el('td', { class: 'pos-notes' }, parts.notes(allele)));
+    const body = el('div', { class: 'pos-detail-body' });
+    const detail = el('tr', { class: `pos-detail v-${allele.verdict}`, hidden: true }, el('td', { colspan: span }, body));
+    return { allele, line, name, cells, body, detail };
+  });
+  const toggle = (row, open = rows[row].detail.hidden) => {
+    const { allele, line, name, body, detail } = rows[row];
+    // Built when first opened: a full V set has hundreds of alleles.
+    if (open && !body.childElementCount) body.append(...parts.detail(allele));
+    detail.hidden = !open;
+    line.classList.toggle('open', open);
+    name.setAttribute('aria-expanded', String(open));
+    if (open) parts.opened.add(allele.allele_name); else parts.opened.delete(allele.allele_name);
+  };
+  rows.forEach((row, index) => { if (parts.opened.has(row.allele.allele_name)) toggle(index, true); });
+
+  const table = el('table', { class: `positions${sites.length ? '' : ' no-sites'}` },
+    el('caption', { class: 'sr', text: geneName && sites.length
+      ? `Every allele of ${geneName} at every position where one of them differs from the reference genome`
+      : 'Alleles, with their verdicts' }),
+    sites.length ? el('thead', {},
+      el('tr', { class: 'pos-ids' }, el('th', { scope: 'col', colspan: 2, text: 'rsID' }),
         sites.map((site) => el('th', { scope: 'col' }, given(site.rsid)
           ? el('a', { href: `https://www.ncbi.nlm.nih.gov/snp/${site.rsid}`, target: '_blank', rel: 'noopener', text: site.rsid })
-          : el('span', { class: 'muted', text: 'no rsID' })))),
-      el('tr', { class: 'pos-numbers' }, el('th', { scope: 'row', text: 'position in the allele' }), sites.map((site) => el('td', { text: site.number }))),
-      el('tr', { class: 'pos-reference' }, el('th', { scope: 'row', text: 'reference genome' }), sites.map((site) => el('td', { class: 'pos-cell', text: inGene(site.reference, gene.strand) })))),
-    el('tbody', {}, body));
+          : el('span', { class: 'muted', text: 'no rsID' }))), el('td')),
+      el('tr', { class: 'pos-numbers' }, el('th', { scope: 'row', colspan: 2, text: 'position in the allele' }), sites.map((site) => el('td', { text: site.number })), el('td')),
+      el('tr', { class: 'pos-reference' }, el('th', { scope: 'row', colspan: 2, text: 'reference genome' }), sites.map((site) => el('td', { class: 'pos-cell', text: inGene(site.reference, gene.strand) })), el('td'))) : null,
+    el('tbody', {}, rows.flatMap((row) => [row.line, row.detail])));
 
-  const frame = el('div', { class: 'pos-grid', tabindex: '0', role: 'group', 'aria-label': `${plural(alleles.length, 'allele')} of ${geneName} at ${plural(sites.length, 'variable position')}. Use the arrow keys to move from base to base.` }, table);
+  const frame = el('div', { class: 'pos-grid', tabindex: sites.length ? '0' : null, role: 'group',
+    'aria-label': sites.length ? `${plural(alleles.length, 'allele')} of ${geneName} at ${plural(sites.length, 'variable position')}. Use the arrow keys to move from base to base, and Enter to open the allele.` : plural(alleles.length, 'allele') }, table);
+  // An opened row is as wide as the part of the table on display.
+  new ResizeObserver(() => frame.style.setProperty('--frame', `${frame.clientWidth}px`)).observe(frame);
   const at = { row: -1, col: -1 };
-  // The page scrolled under the explanation: it no longer points at its
-  // base. Not so when the keyboard brought the base into view itself.
-  let brought = 0;
-  function scrolled(event) {
-    if (event.target !== frame && performance.now() > brought + 300) leave();
+  // Scrolling moves the base away from under the pointer, and the
+  // explanation goes. Not so for a base reached with the keyboard, which
+  // scrolls it into view itself: there the explanation follows its base.
+  let byKey = false;
+  function scrolled() {
+    if (byKey) place(); else leave();
   }
   const leave = () => {
     Object.assign(at, { row: -1, col: -1 });
@@ -204,16 +255,16 @@ export function positionsGrid(geneName, current = '') {
     window.removeEventListener('scroll', scrolled, true);
     for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
   };
-  // Leaving the grid closes the explanation; the button is there for a
+  // Leaving the table closes the explanation; the button is there for a
   // screen that is touched, where nothing is ever left.
-  const close = el('button', { type: 'button', class: 'tip-close', 'aria-label': 'Close', title: 'Close', text: '×', onclick: leave });
-  // The explanation stays with its base while the grid scrolls, and goes
-  // when the base leaves the part of the grid on display.
+  const close = el('button', { type: 'button', class: 'tip-close', 'aria-label': 'Close', title: 'Close', text: '×', onclick: (event) => { event.stopPropagation(); leave(); } });
+  // The explanation stays with its base while the table scrolls sideways,
+  // and goes when the base leaves the part of the table on display.
   const place = () => {
     if (at.row < 0) return;
-    const box = table.tBodies[0].rows[at.row].cells[at.col + 1].getBoundingClientRect();
-    const [view, head] = [frame.getBoundingClientRect(), table.tHead.getBoundingClientRect()];
-    if (box.bottom <= head.bottom || box.top >= view.bottom || box.right <= view.left || box.left >= view.right) { leave(); return; }
+    const box = rows[at.row].cells[at.col].getBoundingClientRect();
+    const view = frame.getBoundingClientRect();
+    if (box.right <= view.left || box.left >= view.right || box.bottom <= 0 || box.top >= window.innerHeight) { leave(); return; }
     // Measured at the left edge, where nothing narrows it.
     tip.style.left = '8px';
     const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), window.innerWidth - tip.offsetWidth - 8);
@@ -221,70 +272,54 @@ export function positionsGrid(geneName, current = '') {
     tip.style.top = box.bottom + 8 + tip.offsetHeight < window.innerHeight ? `${box.bottom + 8}px` : `${Math.max(8, box.top - 8 - tip.offsetHeight)}px`;
   };
   const point = (row, col, scroll) => {
-    if (row < 0 || col < 0 || row >= alleles.length || col >= sites.length) return;
+    if (row < 0 || col < 0 || row >= rows.length || col >= sites.length) return;
     if (row === at.row && col === at.col) return;
     Object.assign(at, { row, col });
     for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
-    const target = table.tBodies[0].rows[row].cells[col + 1];
+    const target = rows[row].cells[col];
     target.classList.add('over');
     table.tHead.rows[0].cells[col + 1].classList.add('over');
     tip.replaceChildren(close, ...describe(alleles[row], sites[col]).filter(Boolean));
     tip.hidden = false;
     window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    byKey = scroll;
     if (scroll) {
-      // Clear of the head and of the names, which stay in place.
-      brought = performance.now();
-      Object.assign(target.style, { scrollMarginTop: `${table.tHead.offsetHeight + 4}px`, scrollMarginLeft: `${target.parentElement.cells[0].offsetWidth + 4}px` });
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Clear of the names, which stay in place.
+      target.style.scrollMarginLeft = `${target.parentElement.cells[0].offsetWidth + 4}px`;
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
     place();
   };
+  // A page that scrolls under a resting pointer reports a move too: only
+  // a pointer that really moved takes over from the keyboard.
+  const pointer = { x: -1, y: -1 };
   table.addEventListener('mousemove', (event) => {
+    const rested = event.clientX === pointer.x && event.clientY === pointer.y;
+    Object.assign(pointer, { x: event.clientX, y: event.clientY });
+    if (rested && byKey) return;
     const target = event.target.closest('td[data-row]');
     if (target) point(Number(target.dataset.row), Number(target.dataset.col), false);
     else leave();
   });
-  // Wherever the pointer goes when it leaves the grid, the explanation goes too.
+  // A row opens wherever it is selected, except on its own controls.
+  table.addEventListener('click', (event) => {
+    const line = event.target.closest('tr.pos-row');
+    if (!line || event.target.closest('input, a, .hint, .pos-detail') || (event.target.closest('button') && !event.target.closest('.pos-name'))) return;
+    leave();
+    toggle(rows.findIndex((row) => row.line === line));
+  });
+  // Wherever the pointer goes when it leaves the table, the explanation goes too.
   for (const type of ['mouseleave', 'pointerleave', 'pointercancel']) frame.addEventListener(type, leave);
   frame.addEventListener('blur', leave);
-  frame.addEventListener('scroll', () => { if (document.activeElement !== frame) leave(); else place(); });
   frame.addEventListener('keydown', (event) => {
+    if (event.target !== frame || !sites.length) return undefined;
     if (event.key === 'Escape') return leave();
+    if (event.key === 'Enter' && at.row >= 0) { const row = at.row; leave(); return toggle(row); }
     const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[event.key];
     if (!step) return undefined;
     event.preventDefault();
-    const start = Math.max(0, alleles.findIndex((a) => a.allele_name === current));
-    const [row, col] = at.row < 0 ? [start, 0] : [at.row + step[0], at.col + step[1]];
-    return point(Math.min(Math.max(row, 0), alleles.length - 1), Math.min(Math.max(col, 0), sites.length - 1), true);
+    const [row, col] = at.row < 0 ? [0, 0] : [at.row + step[0], at.col + step[1]];
+    return point(Math.min(Math.max(row, 0), rows.length - 1), Math.min(Math.max(col, 0), sites.length - 1), true);
   });
-
-  const key = (cls, words) => el('span', { class: 'key' }, el('b', { class: `pos-cell ${cls}`, text: 'A' }), ` ${words}`);
-  const verdicts = new Set([...gene.cells.values()].flatMap((cells) => [...cells.values()].map((cell) => cell.verdict)));
-  const help = el('span', { class: 'help-text' },
-    el('span', { text: `Each column is a position where at least one allele of ${geneName} differs from the reference genome by a single base. Each row is an allele, read in the direction of the gene.` }),
-    el('span', { text: 'Every allele is judged at every one of these positions. Where it differs, its own base is looked up in the population data. Where it does not, the reference base is looked up in the same way: if an allele of this gene is right to differ here, then an allele that keeps the reference base makes a claim too, and that claim is checked.' }),
-    el('span', { text: 'A filled letter is a difference, a pale letter a reference base. The colour is the verdict of that base. An empty place is not covered by the allele; a dash is a base changed by an insertion or deletion, which is judged in the table of the allele.' }),
-    el('span', { text: 'Point at a base for the populations that carry it. With the keyboard, use the arrow keys.' }));
-  return el('div', { class: 'pos' },
-    el('p', { class: 'legend' },
-      key('pos-differs v-supported', 'difference from the reference'),
-      key('pos-same v-supported', 'reference base, judged because another allele differs'),
-      verdicts.has('inconclusive') ? key('pos-differs v-inconclusive', 'inconclusive') : null,
-      verdicts.has('needs_confirmation') ? key('pos-differs v-needs_confirmation', 'needs confirmation') : null,
-      verdicts.has('not_assessed') ? key('pos-differs v-not_assessed', 'no population data') : null,
-      hint('How to read this', help)),
-    frame, tip);
-}
-
-/** The variable positions of a gene behind a line that says how many
- *  there are: shown under the name of the gene in the list of alleles. */
-export function positionsFold(geneName) {
-  const summary = positionsSummary(geneName);
-  if (!summary) return null;
-  const fold = el('details', { class: 'gene-positions' }, el('summary', {}, el('span', { text: summary })));
-  // Built when first opened: a full V set has a grid for every gene.
-  fold.addEventListener('toggle', () => {
-    if (fold.open && fold.childElementCount === 1) fold.append(positionsGrid(geneName));
-  });
-  return fold;
+  return el('div', { class: 'pos' }, frame, tip);
 }

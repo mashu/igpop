@@ -1,4 +1,4 @@
-// The results page: the counts, the filters and the list of alleles.
+// The results page: the counts, the filters and the alleles, gene by gene.
 
 import { alignmentPanel } from './alignment.js?v=BUILD';
 import { byHand, followVerdicts, isIncluded, selectionFiles, setIncluded } from './choice.js?v=BUILD';
@@ -7,7 +7,7 @@ import { haplotypePanel } from './haplotype.js?v=BUILD';
 import { CONFIRM, RUN_LIMIT, applyLimit, rememberVerdicts, renderLimit } from './limit.js?v=BUILD';
 import { renderData, renderFiles, renderMethod } from './pages.js?v=BUILD';
 import { loadPopulations } from './populations.js?v=BUILD';
-import { loadPositions, positionsFold, positionsGrid, referenceWords } from './positions.js?v=BUILD';
+import { alleleTable, gridLegend, loadPositions, positionsSummary, referenceWords } from './positions.js?v=BUILD';
 import { renderReport } from './report.js?v=BUILD';
 import { emit, isCandidate, on, show, state } from './state.js?v=BUILD';
 import { given, number, parseAlignments, parseTSV } from './tsv.js?v=BUILD';
@@ -39,6 +39,7 @@ export function display(files, warnings, summary = [], saved = null) {
   rememberVerdicts(files);
   state.verdict = '';
   state.doubt.clear();
+  opened.clear();
   state.marker = saved ? saved.marker : $('opt-marker').value || '_S';
   state.choice = new Map(Object.entries(saved ? saved.choice : {}));
   if (saved && saved.limit !== RUN_LIMIT) applyLimit(saved.limit);
@@ -248,17 +249,19 @@ function renderSelection() {
 
 /** Show every tick as the final table stands now. */
 function showChoice() {
-  for (const card of $('alleles').querySelectorAll('.card[data-allele]')) {
-    const allele = byName.get(card.dataset.allele);
+  for (const row of $('alleles').querySelectorAll('tr.pos-row[data-allele]')) {
+    const allele = byName.get(row.dataset.allele);
     const included = allele ? isIncluded(allele) : true;
-    card.classList.toggle('out', !included);
-    card.querySelector('.row-tick').checked = included;
+    row.classList.toggle('out', !included);
+    row.querySelector('.row-tick').checked = included;
   }
 }
 
-// The alleles of the list as it stands, and every allele by its name.
+// The alleles of the list as it stands, every allele by its name, and
+// the names of the alleles whose details are open.
 let shown = [];
 let byName = new Map();
+const opened = new Set();
 
 export function renderAlleles() {
   renderDoubt();
@@ -270,34 +273,46 @@ export function renderAlleles() {
   const list = $('alleles');
   list.replaceChildren();
   $('count').textContent = `Showing ${rows.length} of ${state.alleles.length} alleles.`;
-  const order = $('f-order').value;
-  if (order) {
-    // By weakest score: one list; alleles without a score come last.
-    const key = (a) => (given(a.min_score) ? Number(a.min_score) : NaN);
-    const sorted = [...rows].sort((x, y) => (Number.isNaN(key(x)) ? 1 : 0) - (Number.isNaN(key(y)) ? 1 : 0) || (order === 'low' ? key(x) - key(y) : key(y) - key(x)));
-    list.append(el('section', { class: 'gene' }, sorted.map(alleleCard)));
-    if (!rows.length) list.append(el('p', { class: 'muted', text: 'No allele matches these filters.' }));
+  if (!rows.length) {
+    list.append(el('p', { class: 'muted', text: 'No allele matches these filters.' }));
     return;
   }
-  let gene = null;
-  let group = null;
-  for (const allele of rows) {
-    if (allele.gene !== gene) {
-      gene = allele.gene;
-      group = el('section', { class: 'gene' }, el('h3', { text: gene }), positionsFold(gene));
-      list.append(group);
-    }
-    group.append(alleleCard(allele));
+  const order = $('f-order').value;
+  if (order) {
+    // By weakest score: one table of all genes, which share no positions;
+    // alleles without a score come last.
+    const key = (a) => (given(a.min_score) ? Number(a.min_score) : NaN);
+    const sorted = [...rows].sort((x, y) => (Number.isNaN(key(x)) ? 1 : 0) - (Number.isNaN(key(y)) ? 1 : 0) || (order === 'low' ? key(x) - key(y) : key(y) - key(x)));
+    list.append(el('section', { class: 'gene' },
+      el('header', {}, el('h3', { text: order === 'low' ? 'Weakest score first' : 'Strongest score first' }),
+        el('p', { class: 'muted', text: 'Order by gene to see the bases each allele is judged by.' })),
+      alleleTable(null, sorted, ROW)));
+    return;
   }
-  if (!rows.length) list.append(el('p', { class: 'muted', text: 'No allele matches these filters.' }));
+  list.append(gridLegend() || '');
+  const genes = new Map();
+  for (const allele of rows) {
+    if (!genes.has(allele.gene)) genes.set(allele.gene, []);
+    genes.get(allele.gene).push(allele);
+  }
+  for (const [gene, alleles] of genes) {
+    const all = state.alleles.filter((a) => a.gene === gene).length;
+    const summary = positionsSummary(gene);
+    list.append(el('section', { class: 'gene' },
+      el('header', {}, el('h3', { text: gene }),
+        el('p', { class: 'muted', text: `${summary || plural(all, 'allele')}${alleles.length < all ? ` · ${alleles.length} of ${all} shown` : ''}` })),
+      alleleTable(gene, alleles, ROW)));
+  }
 }
 
+/** What the haplotype check found, where it found something to say:
+ *  the whole answer is in the opened row. */
 function hapPill(allele) {
   const info = HAPLOTYPES[allele.hap_status];
-  if (!info || allele.hap_status === 'not_checked') return null;
+  if (!info || !['found_exact', 'found_with_extra', 'not_found'].includes(allele.hap_status)) return null;
   const exact = number(allele.hap_exact);
-  const text = allele.hap_status === 'found_exact' ? `${info.label} on ${exact} chromosome${exact === 1 ? '' : 's'}` : info.label;
-  return el('span', { class: `pill h-${allele.hap_status}`, title: info.help, text });
+  const text = allele.hap_status === 'found_exact' ? `on ${plural(exact, 'chromosome')}` : info.label;
+  return el('span', { class: `pill h-${allele.hap_status}`, title: `${info.label}. ${info.help}`, text });
 }
 
 function routeTag(allele) {
@@ -305,33 +320,35 @@ function routeTag(allele) {
   return route && allele.verdict === 'supported' ? el('span', { class: 'route', title: route.help, text: route.label }) : null;
 }
 
-function alleleCard(allele) {
-  const body = el('div', { class: 'card-body' });
-  const included = isIncluded(allele);
-  const tick = el('input', { type: 'checkbox', class: 'row-tick', checked: included ? '' : null,
-    'aria-label': `${allele.allele_name}: in the final table`, title: 'Ticked: in the final table. Untick to leave this allele out.' });
-  // A tick decides about the final table and does not open the allele.
-  tick.addEventListener('click', (event) => event.stopPropagation());
-  tick.addEventListener('change', () => setIncluded([allele], tick.checked));
-  const card = el('details', { class: `card v-${allele.verdict}${included ? '' : ' out'}`, 'data-allele': allele.allele_name },
-    el('summary', {},
-      tick,
-      el('span', { class: 'name', text: allele.allele_name }),
-      badge(allele.verdict),
-      scorePill(allele),
-      routeTag(allele),
-      isCandidate(allele) ? el('span', { class: 'tag', text: 'candidate' }) : null,
-      given(allele.build) && allele.build !== state.build ? el('span', { class: 'tag', title: `This gene is not on ${state.build}: the allele was judged with the data of ${allele.build}.`, text: allele.build }) : null,
-      el('span', { class: 'chips' }, allele.verdict === 'supported' ? [] : chips(allele.filters), hapPill(allele),
-        allele.locus_status && allele.locus_status !== 'ok' && PLACEMENTS[allele.locus_status]
-          ? el('span', { class: 'pill p-unclean', title: PLACEMENTS[allele.locus_status].help, text: PLACEMENTS[allele.locus_status].label }) : null)),
-    body);
-  // Details are built when first opened: a full V set has hundreds of cards.
-  card.addEventListener('toggle', () => {
-    if (card.open && !body.childElementCount) body.append(...alleleDetail(allele));
-  });
-  return card;
+/** Why an allele is not supported, as short as a row allows: the first
+ *  reason, and how many more there are in the opened row. */
+function reasons(allele) {
+  const all = allele.verdict === 'supported' ? [] : chips(allele.filters);
+  return all.length > 1 ? [all[0], el('span', { class: 'muted more', title: all.slice(1).map((chip) => chip.textContent).join(', '), text: `+${all.length - 1}` })] : all;
 }
+
+/** What a row of the table holds besides the name and the bases of its
+ *  allele (see `alleleTable`). */
+const ROW = {
+  opened,
+  tick(allele) {
+    const included = isIncluded(allele);
+    const tick = el('input', { type: 'checkbox', class: 'row-tick', checked: included ? '' : null,
+      'aria-label': `${allele.allele_name}: in the final table`, title: 'Ticked: in the final table. Untick to leave this allele out.' });
+    tick.addEventListener('change', () => setIncluded([allele], tick.checked));
+    return tick;
+  },
+  out: (allele) => !isIncluded(allele),
+  status: (allele) => [badge(allele.verdict), scorePill(allele)],
+  notes: (allele) => el('span', { class: 'chips' },
+    routeTag(allele),
+    reasons(allele),
+    hapPill(allele),
+    allele.locus_status && allele.locus_status !== 'ok' && PLACEMENTS[allele.locus_status]
+      ? el('span', { class: 'pill p-unclean', title: PLACEMENTS[allele.locus_status].help, text: PLACEMENTS[allele.locus_status].label }) : null,
+    given(allele.build) && allele.build !== state.build ? el('span', { class: 'tag', title: `This gene is not on ${state.build}: the allele was judged with the data of ${allele.build}.`, text: allele.build }) : null),
+  detail: alleleDetail,
+};
 
 /** Why a sequence was not placed cleanly, with the numbers behind it. */
 function placementNote(allele) {
@@ -376,18 +393,13 @@ function alleleDetail(allele) {
     el('p', { class: 'reason' }, badge(allele.verdict), ' ', idWords(allele.reason).replace(/variant\(s\)/g, variants.length === 1 ? 'difference' : 'differences').replace(/\bvariants\b/g, 'differences')),
     verdictRule(allele, variants),
     placement,
+    referenceWords(allele) ? el('p', { text: referenceWords(allele) }) : null,
     given(allele.notes) ? el('p', { class: 'muted', text: `Keep in mind: ${allele.notes.replace(/(\d+) difference\(s\)/g, (_, n) => plural(Number(n), 'difference')).replace(' (column site_quality says why)', '')}.` }) : null)];
   if (variants.length) parts.push(detailSection('Differences from the reference genome', 'Is each difference, taken by itself, carried by people?', variantTable(variants, opened)));
-  const across = referenceWords(allele);
-  if (across || (variants.length && state.genes.has(allele.gene))) {
-    parts.push(detailSection(`The variable positions of ${allele.gene}`, 'What does this allele have where any allele of the gene differs, and is that base carried by people?',
-      across ? el('p', { text: across }) : el('p', { text: `No other allele of ${allele.gene} differs from the reference at a position where this one does not.` }),
-      positionsGrid(allele.gene, allele.allele_name)));
-  }
   const hap = haplotypePanel(allele);
   if (hap) parts.push(hap);
   const block = state.alignments.get(allele.gene);
-  if (block) parts.push(detailSection('Alignment', 'Where do the differences lie, and what do the other alleles of the gene have there?', alignmentPanel(block, allele.allele_name, opened)));
+  if (block) parts.push(detailSection('Alignment', 'Where do the differences lie in the sequence, and what do the other alleles of the gene have there?', alignmentPanel(block, allele.allele_name, opened)));
   return parts;
 }
 
@@ -396,19 +408,21 @@ export function wireResults() {
   for (const id of ['f-search', 'f-gene', 'f-kind', 'f-hap', 'f-place', 'f-incl', 'f-order']) $(id).addEventListener('input', renderAlleles);
 }
 
-/** Show one allele in the list, opened: from a name anywhere on the page. */
+/** Show one allele among the alleles of its gene, opened: from a name
+ *  anywhere on the page. */
 function showAllele(name) {
+  const allele = state.alleles.find((a) => a.allele_name === name);
+  if (!allele) return;
   state.verdict = '';
   state.doubt.clear();
   renderTiles();
-  for (const id of ['f-gene', 'f-kind', 'f-hap', 'f-place', 'f-incl', 'f-order']) $(id).value = '';
-  $('f-search').value = name;
+  for (const id of ['f-search', 'f-kind', 'f-hap', 'f-place', 'f-incl', 'f-order']) $(id).value = '';
+  $('f-gene').value = allele.gene;
+  opened.add(name);
   selectTab('tab-alleles');
   renderAlleles();
-  const card = [...$('alleles').querySelectorAll('.card[data-allele]')].find((c) => c.dataset.allele === name);
-  if (!card) return;
-  card.open = true;
-  card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const row = [...$('alleles').querySelectorAll('tr.pos-row[data-allele]')].find((r) => r.dataset.allele === name);
+  if (row) row.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 /** Show the alleles of one verdict, of the candidates or the trusted

@@ -1,67 +1,113 @@
-/* The variable positions of a gene: alleles down, positions across, one
-   judged base in every cell. */
+/* The alleles of a gene as one table: an allele in every row, a judged
+   base in every cell of the gene's variable positions. A row opens to
+   the details of its allele. */
 
-/* ---- The line under the name of a gene ---- */
-.gene-positions { margin: -0.2rem 0 0.7rem; }
-.gene-positions > summary {
-  cursor: pointer;
-  width: fit-content;
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-.gene-positions > summary:hover, .gene-positions[open] > summary { color: var(--ink); }
-.gene-positions > .pos {
-  margin-top: 0.6rem;
-  padding: 0.8rem 1rem;
+/* ---- A gene ---- */
+.gene {
+  margin: 0 0 1.1rem;
+  padding: 0.9rem 1.1rem 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
 }
+.gene > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin-bottom: 0.7rem; }
+.gene h3 { margin: 0; font-family: var(--mono); font-size: 1.05rem; }
+.gene > header p { margin: 0; font-size: 0.86rem; }
+.pos-legend { margin: 0.2rem 0 0.9rem; }
+.pos-legend .key .pos-cell { display: inline-grid; place-items: center; font-family: var(--mono); font-size: 0.78rem; }
 
-/* ---- The grid ---- */
-.pos .legend { margin-bottom: 0.6rem; }
-.pos .key .pos-cell { display: inline-grid; place-items: center; font-family: var(--mono); font-size: 0.78rem; }
-/* As tall as the screen allows: a gene with many alleles is seen whole
-   where there is room, and scrolls under its head where there is not. */
-.pos-grid { overflow: auto; max-height: max(22rem, calc(100vh - 9rem)); max-width: 100%; }
+/* ---- The table ---- */
+/* It scrolls sideways when the gene has many positions. An opened row
+   stays in view meanwhile, as wide as the part on display (--frame, kept
+   by the script). */
+.pos-grid { overflow-x: auto; max-width: 100%; }
 .pos-grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .positions {
-  width: auto;
+  width: 100%;
   border-collapse: separate;
   border-spacing: 2px;
-  font-family: var(--mono);
   font-size: 0.82rem;
 }
-.positions th, .positions td { padding: 0; border: 0; text-transform: none; letter-spacing: 0; }
-.positions thead { position: sticky; top: 0; z-index: 2; }
-/* The head covers the rows that scroll under it, the gaps between its cells included. */
-.positions thead :is(th, td) { background: var(--surface); box-shadow: 0 0 0 2px var(--surface); }
-.positions :is(thead, tbody) th:first-child {
+.positions > * > tr > :is(th, td) { padding: 0; border: 0; text-transform: none; letter-spacing: 0; font-family: var(--mono); }
+.positions > * > tr > th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
-  padding: 0 0.9rem 0 0.3rem;
+  padding: 0 0.6rem 0 0.2rem;
   background: var(--surface);
   text-align: left;
   font-weight: 500;
   white-space: nowrap;
 }
-.positions thead th:first-child { font-family: inherit; color: var(--muted); font-size: 0.92em; vertical-align: bottom; }
-.positions .aln-verdict { display: inline-block; margin-right: 0.45rem; }
+.positions > thead > tr > th:first-child { font-family: inherit; color: var(--muted); font-size: 0.92em; vertical-align: bottom; text-align: right; padding-right: 0.9rem; }
 
 /* The rsID of a position, read upwards. */
-.pos-ids th:not(:first-child) {
+.pos-ids > th:not(:first-child) {
   vertical-align: bottom;
   padding-bottom: 0.3rem;
   font-size: 0.74rem;
   font-weight: 500;
   white-space: nowrap;
 }
-.pos-ids th:not(:first-child) > * { writing-mode: vertical-rl; transform: rotate(180deg); }
-.pos-ids th.over > * { color: var(--ink); font-weight: 700; }
-.pos-numbers td { text-align: center; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pos-reference :is(th, td) { color: var(--ink); font-weight: 600; }
-.positions .pos-reference td { box-shadow: inset 0 -1px 0 var(--line), 0 0 0 2px var(--surface); border-radius: 0; }
+.pos-ids > th:not(:first-child) > * { writing-mode: vertical-rl; transform: rotate(180deg); }
+.pos-ids > th.over > * { color: var(--ink); font-weight: 700; }
+.pos-numbers > td { text-align: center; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pos-reference > :is(th, td) { color: var(--ink); font-weight: 600; }
+.positions .pos-reference > td.pos-cell { box-shadow: inset 0 -1px 0 var(--line); border-radius: 0; }
+
+/* ---- A row: the tick, the name, the verdict, the bases, the notes ---- */
+.pos-row { cursor: pointer; }
+.pos-lead { display: flex; align-items: center; gap: 0.55rem; min-height: 1.9rem; }
+/* The tick that puts an allele into the final table. */
+.row-tick { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
+.pos-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.1rem 0.3rem 0.1rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.pos-name::before { content: "▸"; color: var(--muted); font-size: 0.8em; transition: transform 0.15s; }
+.pos-name[aria-expanded=true]::before { transform: rotate(90deg); }
+.pos-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.positions > tbody > tr > td.pos-status { padding: 0 0.9rem 0 0.1rem; white-space: nowrap; font-family: inherit; }
+.pos-status > * + * { margin-left: 0.45rem; }
+/* The notes take the room the bases leave, so that the bases stay together. */
+.positions > tbody > tr > td.pos-notes { width: 100%; padding: 0 0.4rem 0 0.9rem; white-space: nowrap; font-family: inherit; }
+.positions > thead > tr > td:last-child { width: 100%; }
+.pos-notes .chips { flex-wrap: nowrap; align-items: center; }
+.pos-notes .more { font-size: 0.8rem; }
+.pos-row:hover > :is(th, .pos-status, .pos-notes), .pos-row.open > :is(th, .pos-status, .pos-notes) { background: color-mix(in srgb, var(--v) 9%, var(--surface)); }
+.pos-row > th { border-radius: 6px 0 0 6px; box-shadow: inset 3px 0 0 var(--v); padding-left: 0.6rem; }
+.pos-row > .pos-notes { border-radius: 0 6px 6px 0; }
+/* Left out of the final table. */
+.pos-row.out > th { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--v) 35%, transparent); }
+.pos-row.out > :is(.pos-status, .pos-notes), .pos-row.out .pos-name { opacity: 0.55; }
+.pos-row.out .pos-name > span { text-decoration: line-through; text-decoration-color: var(--muted); }
+
+/* ---- An opened row ---- */
+.pos-detail[hidden] { display: none; }
+.positions > tbody > tr.pos-detail > td { font-family: inherit; }
+.pos-detail-body {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: calc(var(--frame, 100%) - 4px);
+  overflow-x: auto;
+  margin: 0.2rem 0 0.9rem;
+  padding: 0 1.1rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--v, var(--line));
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--ink) 2.5%, var(--surface));
+  font-size: 1rem;
+  cursor: auto;
+}
 
 /* One base. A difference is filled with the colour of its verdict, a
    reference base tinted with it. */
@@ -89,12 +135,8 @@
 .pos-cell.v-needs_confirmation::after { content: "!"; }
 .pos-cell.v-not_assessed::after { content: "–"; }
 .pos-same:is(.v-inconclusive, .v-needs_confirmation) { box-shadow: inset 0 0 0 2px var(--v); }
-td.pos-cell[data-row] { cursor: default; }
 td.pos-cell.over { outline: 2px solid var(--ink); outline-offset: 1px; }
 
-/* The opened allele among the alleles of its gene. */
-.positions tr.current th { font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-radius: 4px; }
-.positions tbody:has(tr.current) tr:not(.current) th { color: var(--muted); }
 .pos-tip { max-width: min(38rem, calc(100vw - 16px)); gap: 0.5rem; padding-right: 2.4rem; }
 /* The explanation lets the pointer through to the grid; only its button takes it. */
 .tip-close {

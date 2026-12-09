@@ -180,28 +180,8 @@
 .selection-actions, .selection-files { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .selection-files { margin-left: 0.6rem; padding-left: 1rem; border-left: 1px solid var(--line); font-size: 0.85rem; }
 
-/* ---- One allele in the list ---- */
-.gene h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.6rem 0 0.5rem; }
-.card { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--v); border-radius: 10px; margin-bottom: 0.45rem; }
-.card summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.7rem 1rem;
-  cursor: pointer;
-  list-style: none;
-}
-.card summary::-webkit-details-marker { display: none; }
-.card summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform 0.15s; }
-.card[open] summary::after { transform: rotate(90deg); }
-.card summary:hover { background: color-mix(in srgb, var(--v) 6%, transparent); }
+/* ---- Parts of a row of the alleles (the table itself: positions.css) ---- */
 .name { font-family: var(--mono); font-weight: 650; }
-/* The tick that puts an allele into the final table. */
-.row-tick { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
-.card.out { border-left-style: dashed; }
-.card.out > summary > :not(.row-tick) { opacity: 0.55; }
-.card.out .name { text-decoration: line-through; text-decoration-color: var(--muted); }
 .route { font-size: 0.8rem; color: var(--supported); }
 .reason { font-weight: 550; overflow-wrap: anywhere; }
 .pill.h-found_exact { color: var(--supported); border-color: color-mix(in srgb, var(--supported) 50%, transparent); }
