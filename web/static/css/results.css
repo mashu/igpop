@@ -266,3 +266,8 @@
 .tip-name.tip-best::before { content: "\25B8\00a0"; color: var(--accent); }
 .tip-name.tip-sub { padding-left: 1rem; font-weight: 500; }
 .tip-foot + .tip-none { margin-top: -0.35rem; }
+
+/* What the columns of the lines hold. */
+.tip-col { color: var(--muted); font-size: 0.74rem; text-align: right; white-space: nowrap; }
+.tip-foot ~ .tip-none { margin-top: -0.35rem; }
+@media (max-width: 520px) { .tip-col { display: none; } }

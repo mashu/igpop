@@ -252,9 +252,12 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   listed when the allele is opened.
 - **Pointing at a base** shows which datasets carry it, on how many of the
   chromosomes they examined, with its lowest plausible frequency and its
-  score. The lowest plausible frequency is that of one population, the one
-  in which the base is most firmly established; that population is marked
-  with ▸. The frequency is not held against a limit itself: the verdict
+  score. The lines of the datasets give what was observed, under the
+  heading "observed". The lowest plausible frequency is computed: it is
+  the lowest frequency that the counts of one population still allow, and
+  it lies below the observed share of that population, far below when the
+  copies are few. The population is marked with ▸, and the note under the
+  number repeats its counts. The frequency is not held against a limit itself: the verdict
   follows the score. The line under the two numbers says which score a
   base needs to be supported, which lowest plausible frequency that takes
   in this analysis, and what the base has. No number is
