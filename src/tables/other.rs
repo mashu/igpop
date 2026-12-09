@@ -3,6 +3,7 @@
 
 use super::Table;
 use crate::assess::{AlleleResult, Verdict};
+use crate::locus::GenePair;
 use crate::stats;
 use std::fmt::Write;
 
@@ -84,13 +85,21 @@ pub fn other_genes_table<'a>() -> Table<OtherGene<'a>> {
     pair(table, "variants_str", |r| super::list(&r.ids(|_| true)))
 }
 
-/// `other_genes.txt`: for each of these alleles three rows of equal
-/// length, base under base: the reference of its gene, the allele as it
-/// was given, the reference of the other gene.
-pub fn other_genes_text(rows: &[OtherGene]) -> String {
+/// `other_genes.txt`: the two references of every pair of genes under
+/// each other, and each of these alleles between the references of its
+/// two genes, base under base.
+pub fn other_genes_text(rows: &[OtherGene], pairs: &[&GenePair]) -> String {
     let mut out = String::from(
-        "# allele, its gene, the other gene, and how many bases of each of the two genes lie before its row; then the reference of its gene, the allele, the reference of the other gene, base under base (- = no base)\n",
+        "# = two genes, and how many bases of the second lie before its row; then the first gene from its first base to its last and the second gene under it\n\
+         # > allele, its gene, the other gene, and how many bases of each of the two genes lie before its row; then the reference of its gene, the allele, the reference of the other gene\n\
+         # every block is read base under base, in the direction of the gene; - = no base\n",
     );
+    for pair in pairs {
+        let _ = writeln!(out, "={}\t{}\t{}", pair.genes.0, pair.genes.1, pair.offset);
+        for row in &pair.rows {
+            let _ = writeln!(out, "{row}");
+        }
+    }
     for r in rows {
         let _ = writeln!(
             out,

@@ -26,6 +26,15 @@ impl Window {
         self.coord.contig == other.coord.contig && self.coord.start == other.coord.start && self.coord.end == other.coord.end
     }
 
+    /// The gene itself, without the flanks, read in its own direction.
+    fn gene_sequence(&self) -> Vec<u8> {
+        let gene = &self.seq[(self.coord.start - self.start) as usize..=(self.coord.end - self.start) as usize];
+        match self.coord.strand {
+            Strand::Reverse => revcomp(gene),
+            _ => gene.to_vec(),
+        }
+    }
+
     /// The query in every orientation this locus allows, as (is_reverse, sequence).
     fn orientations(&self, seq: &[u8]) -> Vec<(bool, Vec<u8>)> {
         match self.coord.strand {
@@ -495,6 +504,26 @@ pub struct Elsewhere {
     pub offsets: (i64, i64),
 }
 
+/// Two genes whose alleles are compared, with their references base
+/// under base.
+pub struct GenePair {
+    pub genes: (String, String),
+    /// The first gene from its first base to its last, read in its own
+    /// direction, and under it the second gene; `-` where one of them
+    /// lacks a base.
+    pub rows: [String; 2],
+    /// How many bases of the second gene lie before the first base of its
+    /// row; negative if the row begins before the gene.
+    pub offset: i64,
+}
+
+/// What `elsewhere` finds: the alleles on their second gene, and the
+/// pairs of genes they belong to.
+pub struct Compared {
+    pub alleles: Vec<Elsewhere>,
+    pub pairs: Vec<GenePair>,
+}
+
 /// The gene an allele is compared with besides its own: the rival that
 /// fits it at least as well; for an allele placed away from the gene of
 /// its name, that gene. `None` for an allele whose gene is not in question.
@@ -516,7 +545,7 @@ fn questioned<'a>(p: &'a Placed, windows: &[Window]) -> Option<&'a str> {
 /// companions on both genes, so that the two genes can be compared as
 /// wholes. A gene in question with several others is paired with the one
 /// most of its alleles point to.
-pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Window], options: &PlaceOptions) -> Result<Vec<Elsewhere>> {
+pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Window], options: &PlaceOptions) -> Result<Compared> {
     let sequences: HashMap<&str, &[u8]> = alleles.iter().map(|(name, seq)| (name.as_str(), seq.as_slice())).collect();
     // How many alleles of a gene are in question with each other gene.
     let mut pairs: HashMap<(&str, &str), usize> = HashMap::new();
@@ -549,11 +578,37 @@ pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Wi
         .filter(|p| p.placement.is_some() && p.status != Status::LowIdentity)
         .filter_map(|p| questioned(p, windows).or_else(|| partner(&p.gene)).map(|gene| (p, gene)))
         .collect();
-    par::map(&wanted, None, |(p, gene)| {
+    let window_of = |gene: &str| windows.iter().find(|w| w.coord.gene == gene).expect("a gene with a window");
+    // The two references of every pair, laid under each other once: the
+    // alleles of both genes are then read in the same columns.
+    let mut genes: Vec<(&str, &str)> = wanted
+        .iter()
+        .map(|(p, gene)| (p.gene.as_str().min(gene), p.gene.as_str().max(gene)))
+        .collect();
+    genes.sort_unstable();
+    genes.dedup();
+    let pairs = genes
+        .into_iter()
+        .map(|(first, second)| {
+            let seq = window_of(first).gene_sequence();
+            let itself = Along {
+                paired: seq.iter().map(|base| Some(*base)).collect(),
+                lacking: vec![Vec::new(); seq.len() + 1],
+                offset: 0,
+            };
+            let other = along(&seq, window_of(second), &options.scoring);
+            let [above, _, below] = link(&seq, &itself, &other);
+            GenePair {
+                genes: (first.to_string(), second.to_string()),
+                rows: [above, below],
+                offset: other.offset,
+            }
+        })
+        .collect();
+    let alleles = par::map(&wanted, None, |(p, gene)| {
         let seq = sequences[p.allele.as_str()];
         let there = HashMap::from([(p.allele.clone(), gene.to_string())]);
         let (other, _) = place(&p.allele, seq, windows, &there, &alone, None)?;
-        let window_of = |gene: &str| windows.iter().find(|w| w.coord.gene == gene).expect("a gene with a window");
         let own = window_of(&p.gene);
         let (first, second) = (along(seq, own, &options.scoring), along(seq, window_of(gene), &options.scoring));
         Ok(Elsewhere {
@@ -563,7 +618,8 @@ pub fn elsewhere(alleles: &[(String, Vec<u8>)], placed: &[Placed], windows: &[Wi
         })
     })
     .into_iter()
-    .collect()
+    .collect::<Result<_>>()?;
+    Ok(Compared { alleles, pairs })
 }
 
 /// A reference laid along an allele as it was given.
@@ -773,8 +829,16 @@ mod tests {
         };
         let placed = place_all(&alleles, &windows, &HashMap::new(), &options).unwrap();
         assert_eq!(better_elsewhere(&placed), [("G1*02".to_string(), "G2".to_string())]);
-        let other = elsewhere(&alleles, &placed, &windows, &options).unwrap();
+        let compared = elsewhere(&alleles, &placed, &windows, &options).unwrap();
+        // The two genes under each other: one changed base, and one base
+        // only the second gene has.
+        let [pair] = &compared.pairs[..] else { panic!("one pair of genes") };
+        assert_eq!((pair.genes.0.as_str(), pair.genes.1.as_str(), pair.offset), ("G1", "G2", 0));
+        assert_eq!(pair.rows[0].replace('-', ""), String::from_utf8(first[5..47].to_vec()).unwrap());
+        assert_eq!(pair.rows[1].replace('-', ""), String::from_utf8(second[5..48].to_vec()).unwrap());
+        assert_eq!(pair.rows[0].bytes().zip(pair.rows[1].bytes()).filter(|(x, y)| x != y).count(), 2);
         // Its companion on the gene is compared with the other gene too.
+        let other = compared.alleles;
         assert_eq!(other.len(), 2);
         let other = other.iter().find(|e| e.placed.allele == "G1*02").unwrap();
         let [own, allele, rival] = &other.linked;
