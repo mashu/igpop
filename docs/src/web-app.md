@@ -260,6 +260,10 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   is printed as 100% only if every chromosome carries the base; a value
   just below is written out, as 99.998%.
   For a reference base it also names the alleles that differ there.
+- **Pointing at an rsID** above the table shows the variant as a whole:
+  which alleles of the gene carry it, the datasets that have seen it, and
+  its counts in the continental groups of the 1000 Genomes Project. With
+  the keyboard, the up arrow from the first allele reaches it.
   The box goes when the pointer leaves the table or the page is scrolled,
   and it has a button to close it, for screens that are touched. With the
   keyboard, the arrow keys move from base to base, Enter opens the allele

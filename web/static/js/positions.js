@@ -62,8 +62,9 @@ const isReference = (cell) => cell.carries === 'reference';
 
 /** Who carries a judged base, one line per dataset: the chromosomes with
  *  it among those examined. A study relayed by dbSNP has no total of its
- *  own, so the study with the highest frequency stands for it. */
-function carriers(cell) {
+ *  own, so the study with the highest frequency stands for it. `more`
+ *  stands between these lines and what they come to. */
+function carriers(cell, more = null) {
   const lines = [];
   const without = [];
   const line = (name, ac, an, estimated, cls = '') => lines.push(
@@ -87,7 +88,24 @@ function carriers(cell) {
     lines.length ? el('span', { class: 'tip-rows' }, lines) : el('span', { text: cell.verdict === 'not_assessed' ? 'No population data could be read for this position.' : 'No dataset has seen this base at this position.' }),
     without.length && lines.length ? el('span', { class: 'tip-none', text: `Not seen in: ${without.join('; ')}.` }) : null,
     lines.length ? el('span', { class: 'tip-none', text: 'Chromosomes that carry this base, of those examined. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
+    more,
     supportFoot(cell));
+}
+
+/** A base in the groups of one dataset: the first dataset of the run
+ *  that counts its groups, which is the 1000 Genomes Project with its
+ *  continental groups. Null if no dataset has such counts. */
+function byGroup(cell) {
+  const from = populations(cell).find((dataset) => dataset.total && dataset.rows.filter((row) => row.an > 0).length > 1);
+  if (!from) return null;
+  return el('span', { class: 'tip-source' },
+    el('span', { class: 'tip-none', text: `By group, ${from.source}` }),
+    el('span', { class: 'tip-rows' }, from.rows.filter((row) => row.an > 0).flatMap((row) => [
+      el('span', { class: 'tip-name', text: row.name }),
+      el('span', { class: 'tip-track' }, row.ac > 0 ? el('i', { class: `a-${row.ancestry}`, style: `width:${barWidth(row.ac / row.an)}` }) : null),
+      el('span', { class: 'tip-count', text: `${row.ac.toLocaleString('en')} of ${row.an.toLocaleString('en')}` }),
+      el('span', { class: 'tip-share', text: percent(row.ac / row.an) }),
+    ])));
 }
 
 /** How the judged bases of some alleles came out, as counts by verdict. */
@@ -133,7 +151,7 @@ export function gridLegend() {
     el('span', { text: 'Each table is a gene. Each row is an allele, read in the direction of the gene; each column is a position where at least one allele of the gene differs from the reference genome by a single base.' }),
     el('span', { text: 'Every allele is judged at every one of these positions. Where it differs, its own base is looked up in the population data. Where it does not, the reference base is looked up in the same way: if an allele of this gene is right to differ here, then an allele that keeps the reference base makes a claim too, and that claim is checked.' }),
     el('span', { text: 'A filled letter is a difference, a pale letter a reference base. The colour is the verdict of that base, and an allele takes the verdict of its weakest base. An empty place is not covered by the allele; a dash is a base changed by an insertion or deletion, which is listed when you open the allele.' }),
-    el('span', { text: 'Point at a base for the populations that carry it. Select an allele to open everything about it: why it has its verdict, each difference with its evidence, the haplotype check and the alignment. The tick before a name puts the allele into your final table or takes it out.' }));
+    el('span', { text: 'Point at a base for the populations that carry it, or at an rsID for the variant as a whole. Select an allele to open everything about it: why it has its verdict, each difference with its evidence, the haplotype check and the alignment. The tick before a name puts the allele into your final table or takes it out.' }));
   return el('p', { class: 'legend pos-legend' },
     key('pos-differs v-supported', 'difference from the reference'),
     key('pos-same v-supported', 'reference base, judged because another allele differs'),
@@ -194,6 +212,29 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     ];
   };
 
+  // A variable position as a whole, for its rsID in the heading: every
+  // base that alleles of the gene carry there in place of the reference
+  // base, with the datasets and the groups of people that carry it.
+  const describeSite = (site) => {
+    const carried = new Map();
+    for (const name of site.differ) {
+      const cell = gene.cells.get(name)?.get(site.pos);
+      if (!cell || isReference(cell)) continue;
+      if (!carried.has(cell.query_variant)) carried.set(cell.query_variant, { cell, names: [] });
+      carried.get(cell.query_variant).names.push(name);
+    }
+    const from = inGene(site.reference, gene.strand);
+    const any = [...carried.values()][0];
+    return [
+      el('b', { text: given(site.rsid) ? site.rsid : 'A position without an rsID' }),
+      el('span', { class: 'muted', text: `base ${site.number} of the alleles${any ? `, ${any.cell.build || state.build} ${any.cell.contig}:${site.pos.toLocaleString('en')}` : ''}; the reference genome has ${from}` }),
+      ...[...carried].flatMap(([base, { cell, names }]) => [
+        el('span', {}, el('b', { text: `${from} to ${inGene(base, gene.strand)}` }), ` in ${plural(names.length, 'allele')} of the gene: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''} `, badge(cell.verdict)),
+        carriers(cell, byGroup(cell)),
+      ]),
+    ];
+  };
+
   const cellOf = (allele, site, row, col) => {
     const cell = gene.cells.get(allele.allele_name)?.get(site.pos);
     if (!cell) {
@@ -239,7 +280,7 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
       : 'Alleles, with their verdicts' }),
     sites.length ? el('thead', {},
       el('tr', { class: 'pos-ids' }, lead(), el('th', { scope: 'col', class: 'pos-label', colspan: 2, text: 'rsID' }),
-        sites.map((site) => el('th', { scope: 'col' }, given(site.rsid)
+        sites.map((site, col) => el('th', { scope: 'col', 'data-site': col }, given(site.rsid)
           ? el('a', { href: `https://www.ncbi.nlm.nih.gov/snp/${site.rsid}`, target: '_blank', rel: 'noopener', text: site.rsid })
           : el('span', { class: 'muted', text: 'no rsID' }))), el('td')),
       el('tr', { class: 'pos-numbers' }, lead(), el('th', { scope: 'row', class: 'pos-label', colspan: 2, text: 'position in the allele' }), sites.map((site) => el('td', { text: site.number })), el('td')),
@@ -250,7 +291,12 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     'aria-label': sites.length ? `${plural(alleles.length, 'allele')} of ${geneName} at ${plural(sites.length, 'variable position')}. Use the arrow keys to move from base to base, and Enter to open the allele.` : plural(alleles.length, 'allele') }, table);
   // An opened row is as wide as the part of the table on display.
   keepWidth(frame);
+  // Where the explanation stands: a base of an allele, or the heading
+  // of a position (HEAD), which explains the position as a whole.
+  const HEAD = -2;
   const at = { row: -1, col: -1 };
+  const heading = (col) => table.tHead.rows[0].cells[col + (lines ? 2 : 1)];
+  const anchor = () => (at.row === HEAD ? heading(at.col) : rows[at.row].cells[at.col]);
   // Scrolling moves the base away from under the pointer, and the
   // explanation goes. Not so for a base reached with the keyboard, which
   // scrolls it into view itself: there the explanation follows its base.
@@ -270,8 +316,8 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
   // The explanation stays with its base while the table scrolls sideways,
   // and goes when the base leaves the part of the table on display.
   const place = () => {
-    if (at.row < 0) return;
-    const box = rows[at.row].cells[at.col].getBoundingClientRect();
+    if (at.row === -1) return;
+    const box = anchor().getBoundingClientRect();
     const view = frame.getBoundingClientRect();
     if (box.right <= view.left || box.left >= view.right || box.bottom <= 0 || box.top >= window.innerHeight) { leave(); return; }
     // Measured at the left edge, where nothing narrows it.
@@ -281,14 +327,14 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     tip.style.top = box.bottom + 8 + tip.offsetHeight < window.innerHeight ? `${box.bottom + 8}px` : `${Math.max(8, box.top - 8 - tip.offsetHeight)}px`;
   };
   const point = (row, col, scroll) => {
-    if (row < 0 || col < 0 || row >= rows.length || col >= sites.length) return;
+    if ((row < 0 && row !== HEAD) || col < 0 || row >= rows.length || col >= sites.length) return;
     if (row === at.row && col === at.col) return;
     Object.assign(at, { row, col });
     for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
-    const target = rows[row].cells[col];
+    const target = anchor();
     target.classList.add('over');
-    table.tHead.rows[0].cells[col + (lines ? 2 : 1)].classList.add('over');
-    tip.replaceChildren(close, ...describe(alleles[row], sites[col]).filter(Boolean));
+    heading(col).classList.add('over');
+    tip.replaceChildren(close, ...(row === HEAD ? describeSite(sites[col]) : describe(alleles[row], sites[col])).filter(Boolean));
     tip.hidden = false;
     window.addEventListener('scroll', scrolled, { capture: true, passive: true });
     byKey = scroll;
@@ -307,7 +353,9 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     Object.assign(pointer, { x: event.clientX, y: event.clientY });
     if (rested && byKey) return;
     const target = event.target.closest('td[data-row]');
+    const head = event.target.closest('th[data-site]');
     if (target) point(Number(target.dataset.row), Number(target.dataset.col), false);
+    else if (head) point(HEAD, Number(head.dataset.site), false);
     else leave();
   });
   // A row opens wherever it is selected, except on its own controls.
@@ -327,8 +375,12 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[event.key];
     if (!step) return undefined;
     event.preventDefault();
-    const [row, col] = at.row < 0 ? [0, 0] : [at.row + step[0], at.col + step[1]];
-    return point(Math.min(Math.max(row, 0), rows.length - 1), Math.min(Math.max(col, 0), sites.length - 1), true);
+    // Above the first allele is the heading of the position.
+    const col = Math.min(Math.max(at.row === -1 ? 0 : at.col + step[1], 0), sites.length - 1);
+    if (at.row === HEAD) return point(step[0] > 0 ? 0 : HEAD, col, true);
+    if (at.row === 0 && step[0] < 0) return point(HEAD, col, true);
+    const row = at.row === -1 ? 0 : at.row + step[0];
+    return point(Math.min(Math.max(row, 0), rows.length - 1), col, true);
   });
   return el('div', { class: 'pos' }, frame, tip);
 }
