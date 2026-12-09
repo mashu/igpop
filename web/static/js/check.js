@@ -7,6 +7,7 @@ import { LINKS, decisionSelect, linkOf } from './mapping.js?v=BUILD';
 import { showNameEditor, updateNameEditor } from './name-editor.js?v=BUILD';
 import { BY_SEQUENCE, LEFT_OUT, aliasText, askCheck, currentFasta, decision, geneListText, keepNames, names, short } from './names.js?v=BUILD';
 import { startProgress } from './progress.js?v=BUILD';
+import { remember } from './rerun.js?v=BUILD';
 import { show, state } from './state.js?v=BUILD';
 import { sortGenes } from './words.js?v=BUILD';
 
@@ -192,7 +193,7 @@ function runChecked() {
   show('progress');
   // Ask the browser not to evict the stored data when disk space is short.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  post({
+  const job = {
     fasta: kept,
     name,
     build: $('opt-build').value,
@@ -202,7 +203,9 @@ function runChecked() {
     paralog: $('opt-paralog').checked,
     coords: names.rows ? geneListText(names.rows) : undefined,
     aliases: aliasText(),
-  });
+  };
+  remember(job);
+  post(job);
 }
 
 /** A new allele file: show the check page and ask what its names match. */

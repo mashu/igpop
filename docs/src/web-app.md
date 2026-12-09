@@ -406,12 +406,64 @@ gene under the reference, 5' to 3'.
 A sequence is "not placed cleanly" when it fits another gene of the list
 at least as well as the gene of its name (`ambiguous_locus`), is too
 different from its gene (`low_identity`), or names a gene the list does
-not have. Such alleles carry a label in the allele list ("Fits another
-gene too"), the **Placement** filter shows only them, and the warning
-about them has a link that sets this filter. Opening one explains why,
-with the gene it fits and the two alignment scores. An allele that fits
-another gene is still judged, but its differences, and the frequencies
-found for them, may belong to the other copy of the gene.
+not have. Such alleles carry a label in their row ("Fits IGHV1-69D too"),
+the **Placement** filter shows only them, and the warning about them has
+a link that sets this filter. Opening one explains why, with the gene it
+fits and the two alignment scores, and says what would come out on the
+other gene. An allele that fits another gene is still judged, but its
+differences, and the frequencies found for them, may belong to the other
+copy of the gene.
+
+## Genes in question
+
+Near-identical copies of a gene cannot always be told apart by name. When
+an allele fits another gene at least as well as the one it is placed on,
+the tab **Genes in question** appears. It has one table for every two
+such genes, with every allele of both, the alleles in question first.
+The label "Fits ... too" in the row of an allele leads here.
+
+- **Genes differ at.** The positions at which the references of the two
+  genes differ, and what each allele has there, in the colour of the gene
+  it agrees with. An allele that should be on the other gene has the
+  colour of that gene throughout; an allele with both colours is a
+  mixture of the two, as a chimera or a gene conversion would be; rows of
+  one colour under the name of the other gene show a group of alleles
+  that belongs elsewhere.
+- **Differences, weakest score, verdict, on chromosomes.** Two values
+  each: on the gene the allele is placed on and, after the arrow, on the
+  other gene. On the other gene the allele is judged by its own
+  differences and by its whole sequence on phased chromosomes. A verdict
+  that would change is underlined.
+- **The name of an allele** opens it under the references of both genes,
+  base under base, with every base marked that the allele does not share
+  with a reference.
+- **Place on.** The button in a row marks the allele to be placed on the
+  other gene; "Mark the N that fit another gene better" marks all of
+  those. "Run again" then repeats the analysis with the marked alleles on
+  their new genes. Everything is judged anew: the alleles of both genes
+  are compared with the companions they now have, and the score is
+  fitted again. The new run is kept as an analysis of its own, so the two
+  can be compared. Results opened from files cannot be run again; the
+  command line does the same for all alleles with `--remap`.
+
+## Alleles of two genes under one name
+
+Alleles of one gene usually differ from each other at one or two of its
+variable positions. When the alleles of a gene fall into two groups that
+are several positions apart, with nothing in between, the heading of the
+gene says so: "Two groups of alleles". That is what a duplicated gene
+looks like when both copies carry one name, or a gene that the reference
+genome has once and many people twice; it can also be two old lineages
+of one gene. The rule is deliberately strict: each group has at least
+three alleles, and the groups are at least three positions apart and at
+least twice as far as any step inside a group.
+
+**Order: by gene, alike alleles together** puts the alleles of every gene
+in the order of a tree that joins the most alike first, and draws the
+tree before the names. Likeness is the number of the gene's variable
+positions at which two alleles have different bases; groups are joined by
+the average of these numbers. The blocks of the two groups then stand
+under each other in the table.
 
 ## Trying it without a file
 

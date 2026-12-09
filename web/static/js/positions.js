@@ -5,10 +5,11 @@
 // opens to show everything about its allele. The judged bases come from
 // positions.tsv, one row per base.
 
-import { el, hint, plural } from './dom.js?v=BUILD';
+import { el, hint, keepWidth, plural } from './dom.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
 import { given, parseBlock, parseTSV } from './tsv.js?v=BUILD';
 import { populations } from './populations.js?v=BUILD';
+import { branches } from './tree.js?v=BUILD';
 import { barWidth } from './variants.js?v=BUILD';
 import { VERDICTS, badge, chips, percent, scoreText } from './words.js?v=BUILD';
 
@@ -148,8 +149,10 @@ export function gridLegend() {
  *    status(allele)  what follows the name: the verdict in words
  *    notes(allele)   what follows the bases
  *    detail(allele)  the content of the opened row
- *    opened          the names of the rows that are open, kept up to date */
-export function alleleTable(geneName, alleles, parts) {
+ *    opened          the names of the rows that are open, kept up to date
+ *  `lines` are the lines of a tree whose leaves are the rows, from the
+ *  first down (see tree.js): it is then drawn before the names. */
+export function alleleTable(geneName, alleles, parts, lines = null) {
   const gene = geneName ? state.genes.get(geneName) : null;
   const sites = gene ? gene.order : [];
   // The alignment says what an allele has where it has no judged base:
@@ -205,12 +208,13 @@ export function alleleTable(geneName, alleles, parts) {
       el('span', { text: allele.allele_name }));
     const cells = sites.map((site, col) => cellOf(allele, site, row, col));
     const line = el('tr', { class: `pos-row v-${allele.verdict}${parts.out(allele) ? ' out' : ''}`, 'data-allele': allele.allele_name },
-      el('th', { scope: 'row' }, el('span', { class: 'pos-lead' }, parts.tick(allele), name)),
+      lines ? branches(lines, row) : null,
+      el('th', { scope: 'row', class: 'pos-label' }, el('span', { class: 'pos-lead' }, parts.tick(allele), name)),
       el('td', { class: 'pos-status' }, parts.status(allele)),
       cells,
       el('td', { class: 'pos-notes' }, parts.notes(allele)));
     const body = el('div', { class: 'pos-detail-body' });
-    const detail = el('tr', { class: `pos-detail v-${allele.verdict}`, hidden: true }, el('td', { colspan: span }, body));
+    const detail = el('tr', { class: `pos-detail v-${allele.verdict}`, hidden: true }, lines ? branches(lines, row + 1, true) : null, el('td', { colspan: span }, body));
     return { allele, line, name, cells, body, detail };
   });
   const toggle = (row, open = rows[row].detail.hidden) => {
@@ -224,23 +228,24 @@ export function alleleTable(geneName, alleles, parts) {
   };
   rows.forEach((row, index) => { if (parts.opened.has(row.allele.allele_name)) toggle(index, true); });
 
-  const table = el('table', { class: `positions${sites.length ? '' : ' no-sites'}` },
+  const lead = () => (lines ? el('td') : null);
+  const table = el('table', { class: `positions${sites.length ? '' : ' no-sites'}${lines ? ' with-tree' : ''}` },
     el('caption', { class: 'sr', text: geneName && sites.length
       ? `Every allele of ${geneName} at every position where one of them differs from the reference genome`
       : 'Alleles, with their verdicts' }),
     sites.length ? el('thead', {},
-      el('tr', { class: 'pos-ids' }, el('th', { scope: 'col', colspan: 2, text: 'rsID' }),
+      el('tr', { class: 'pos-ids' }, lead(), el('th', { scope: 'col', class: 'pos-label', colspan: 2, text: 'rsID' }),
         sites.map((site) => el('th', { scope: 'col' }, given(site.rsid)
           ? el('a', { href: `https://www.ncbi.nlm.nih.gov/snp/${site.rsid}`, target: '_blank', rel: 'noopener', text: site.rsid })
           : el('span', { class: 'muted', text: 'no rsID' }))), el('td')),
-      el('tr', { class: 'pos-numbers' }, el('th', { scope: 'row', colspan: 2, text: 'position in the allele' }), sites.map((site) => el('td', { text: site.number })), el('td')),
-      el('tr', { class: 'pos-reference' }, el('th', { scope: 'row', colspan: 2, text: 'reference genome' }), sites.map((site) => el('td', { class: 'pos-cell', text: inGene(site.reference, gene.strand) })), el('td'))) : null,
+      el('tr', { class: 'pos-numbers' }, lead(), el('th', { scope: 'row', class: 'pos-label', colspan: 2, text: 'position in the allele' }), sites.map((site) => el('td', { text: site.number })), el('td')),
+      el('tr', { class: 'pos-reference' }, lead(), el('th', { scope: 'row', class: 'pos-label', colspan: 2, text: 'reference genome' }), sites.map((site) => el('td', { class: 'pos-cell', text: inGene(site.reference, gene.strand) })), el('td'))) : null,
     el('tbody', {}, rows.flatMap((row) => [row.line, row.detail])));
 
   const frame = el('div', { class: 'pos-grid', tabindex: sites.length ? '0' : null, role: 'group',
     'aria-label': sites.length ? `${plural(alleles.length, 'allele')} of ${geneName} at ${plural(sites.length, 'variable position')}. Use the arrow keys to move from base to base, and Enter to open the allele.` : plural(alleles.length, 'allele') }, table);
   // An opened row is as wide as the part of the table on display.
-  new ResizeObserver(() => frame.style.setProperty('--frame', `${frame.clientWidth}px`)).observe(frame);
+  keepWidth(frame);
   const at = { row: -1, col: -1 };
   // Scrolling moves the base away from under the pointer, and the
   // explanation goes. Not so for a base reached with the keyboard, which
@@ -278,14 +283,14 @@ export function alleleTable(geneName, alleles, parts) {
     for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
     const target = rows[row].cells[col];
     target.classList.add('over');
-    table.tHead.rows[0].cells[col + 1].classList.add('over');
+    table.tHead.rows[0].cells[col + (lines ? 2 : 1)].classList.add('over');
     tip.replaceChildren(close, ...describe(alleles[row], sites[col]).filter(Boolean));
     tip.hidden = false;
     window.addEventListener('scroll', scrolled, { capture: true, passive: true });
     byKey = scroll;
     if (scroll) {
       // Clear of the names, which stay in place.
-      target.style.scrollMarginLeft = `${target.parentElement.cells[0].offsetWidth + 4}px`;
+      target.style.scrollMarginLeft = `${target.parentElement.querySelector('.pos-label').offsetWidth + 4}px`;
       target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
     place();

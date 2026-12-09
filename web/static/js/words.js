@@ -44,7 +44,7 @@ export const HAPLOTYPES = {
   not_checked: { label: 'Not checked', help: 'Not placed, or no phased data for this build.' },
 };
 
-export const OUTPUTS = ['report.md', 'final.tsv', 'alleles.tsv', 'variants.tsv', 'positions.tsv', 'alignments.tsv', 'alignments.txt', 'score_model.tsv', 'score_levels.tsv', 'haplotype_calibration.tsv', 'populations.tsv', 'site_quality.tsv', 'datasets.tsv'];
+export const OUTPUTS = ['report.md', 'final.tsv', 'alleles.tsv', 'variants.tsv', 'positions.tsv', 'alignments.tsv', 'alignments.txt', 'score_model.tsv', 'score_levels.tsv', 'haplotype_calibration.tsv', 'populations.tsv', 'site_quality.tsv', 'datasets.tsv', 'other_genes.tsv', 'other_genes.txt'];
 
 export const ROUTES = {
   frequency: { label: 'by frequency', help: 'Each difference is an established population variant.' },
@@ -66,6 +66,8 @@ export const FILE_NOTES = {
   'populations.tsv': 'Every count behind the verdicts: one row per judged base and population',
   'site_quality.tsv': 'How far each dataset\u2019s counts can be trusted at each difference',
   'datasets.tsv': 'The populations of the run: who they are and how many chromosomes',
+  'other_genes.tsv': 'Alleles of genes that cannot be told apart, placed and judged on both genes',
+  'other_genes.txt': 'The same alleles under the references of both genes, base under base',
 };
 
 export const SELECTION_NOTES = {

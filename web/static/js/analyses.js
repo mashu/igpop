@@ -25,6 +25,7 @@ function described() {
     created: current.created,
     version: $('version').textContent,
     marker: state.marker,
+    job: state.job,
     limit: state.limit,
     choice: Object.fromEntries(state.choice),
     alleles: state.alleles.length,
@@ -76,6 +77,7 @@ async function open(id) {
   const { about, files } = found;
   state.prefix = about.name;
   state.fasta = files[FASTA] ?? null;
+  state.job = about.job || null;
   delete files[FASTA];
   return display(files, about.warnings || [], about.summary || [], { id, created: about.created, limit: about.limit, marker: about.marker, choice: about.choice || {} });
 }

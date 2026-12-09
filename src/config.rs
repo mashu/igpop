@@ -98,6 +98,9 @@ pub struct Config {
     pub paralog_check: bool,
     /// Write `score_points.tsv`: every change the score was calibrated on.
     pub score_points: bool,
+    /// Place an allele that fits another gene better than the gene of its
+    /// name on that gene.
+    pub remap: bool,
     /// Allele names, one per line, that go into the final table whatever
     /// their verdict, and names that stay out of it whatever their verdict.
     pub include: Option<Text>,
@@ -137,6 +140,7 @@ impl Config {
             min_identity: 0.9,
             paralog_check: true,
             score_points: false,
+            remap: false,
             include: None,
             exclude: None,
             prefix: "igpop".to_string(),

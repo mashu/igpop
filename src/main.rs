@@ -252,6 +252,15 @@ struct Args {
     /// Place an allele whose gene has no position on the gene its sequence fits best.
     #[arg(long, help_heading = PLACEMENT)]
     place_unknown: bool,
+    /// Place an allele that fits another gene better on that gene.
+    ///
+    /// Every allele is compared with every gene. Without this option an
+    /// allele that fits another gene better than the gene of its name is
+    /// only marked (`ambiguous_locus`) and compared on both genes in
+    /// <PREFIX>.other_genes.tsv; with it, the allele is judged on the gene
+    /// it fits better, together with the alleles of that gene.
+    #[arg(long, help_heading = PLACEMENT)]
+    remap: bool,
     /// Do not judge genes that --build lacks on the other genome.
     #[arg(long, help_heading = PLACEMENT)]
     single_build: bool,
@@ -321,6 +330,7 @@ impl Args {
         config.min_identity = self.min_identity;
         config.paralog_check = !self.no_paralog_check;
         config.score_points = self.score_points;
+        config.remap = self.remap;
         config.prefix = self.out.clone();
         Ok(config)
     }

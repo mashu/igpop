@@ -6,9 +6,11 @@ import { $ } from './dom.js?v=BUILD';
 // made about them. `run` is the run as the program left it (its files,
 // warnings and summary); `files` follows the limit. `fasta` is the
 // sequences the run was given, where the page has them. `choice` holds
-// the alleles put into or taken out of the final table by hand.
+// the alleles put into or taken out of the final table by hand. `job` is
+// what the run was asked, where the page knows it: it can then be run
+// again with something changed.
 export const state = {
-  limit: 10, prefix: 'igpop', marker: '_S', build: '', fasta: null,
+  limit: 10, prefix: 'igpop', marker: '_S', build: '', fasta: null, job: null,
   run: { files: {}, warnings: [], summary: [] }, files: {},
   alleles: [], variants: new Map(), alignments: new Map(), genes: new Map(), reference: new Map(),
   verdict: '', doubt: new Set(), choice: new Map(),

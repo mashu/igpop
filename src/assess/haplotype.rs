@@ -76,7 +76,23 @@ impl HaplotypeCheck {
     /// be a genotyping error) and fewer than `limit` of arbitrary changes
     /// are found that often.
     pub fn of(&self, index: usize, n_variants: usize, limit: f64) -> AlleleHaplotype {
-        let assessment = self.alleles[index].clone();
+        self.judge(self.alleles[index].clone(), n_variants, limit)
+    }
+
+    /// The same check for an allele that is not one of the run: a
+    /// placement on a second gene, judged against the chance of this run.
+    pub fn elsewhere(&self, ev: &Evidence, p: &Placed, limit: f64) -> AlleleHaplotype {
+        let assessment = match (&ev.panel, &p.placement) {
+            (Some(panel), Some(at)) if p.status != Status::LowIdentity => {
+                let keys: Vec<_> = p.variants.iter().map(|c| &c.key).collect();
+                Some(panel.assess(&at.contig, at.span, &keys))
+            }
+            _ => None,
+        };
+        self.judge(assessment, p.variants.len(), limit)
+    }
+
+    fn judge(&self, assessment: Option<hap::Assessment>, n_variants: usize, limit: f64) -> AlleleHaplotype {
         let exact = assessment.as_ref().and_then(|a| a.exact.as_ref()).map(|e| stats::total(e).ac);
         let coincidence = match (exact, &self.coincidence) {
             (Some(chromosomes), Some(c)) if n_variants > 0 => Some(c.rate(chromosomes)),

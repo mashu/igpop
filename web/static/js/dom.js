@@ -49,6 +49,13 @@ export function explain(trigger, content) {
   return el('span', { class: 'hint' }, trigger, tip);
 }
 
+/** Keep the width of the part of `frame` on display in its `--frame`,
+ *  for content inside that must not be wider than what is seen. */
+export function keepWidth(frame) {
+  new ResizeObserver(() => frame.style.setProperty('--frame', `${frame.clientWidth}px`)).observe(frame);
+  return frame;
+}
+
 /** A small "?" with an explanation. */
 export function hint(label, content) {
   return explain(el('button', { type: 'button', class: 'hint-button', 'aria-label': label, text: '?' }), content);

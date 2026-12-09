@@ -124,8 +124,8 @@ own, and a check for circular imports is part of reviewing a change.
 |---|---|
 | Tools | `dom`, `tsv`, `words` (every term and help text shown to the user) |
 | State | `state` (the run on display, and a small event channel), `engine` (messages to and from the worker) |
-| Data | `populations` (the three evidence tables), `score` (the curve), `names`, `mapping` |
-| Parts of the results | `variants`, `positions` (the table of a gene: its alleles, their judged bases, the opened rows), `haplotype`, `alignment`, `choice` (the final table), `limit`, `report`, `pages` |
+| Data | `populations` (the three evidence tables), `score` (the curve), `names`, `mapping`, `tree` (alleles of a gene by likeness), `rerun` (the run on display, asked again with a change) |
+| Parts of the results | `variants`, `positions` (the table of a gene: its alleles, their judged bases, the opened rows), `haplotype`, `alignment`, `placement` (two genes the alleles cannot tell apart, side by side), `choice` (the final table), `limit`, `report`, `pages` |
 | Pages | `files`, `check`, `name-editor`, `gene-list`, `progress`, `results`, `kept` and `analyses` (results kept between visits) |
 | Start | `main` |
 | Apart | `worker` (runs the WebAssembly engine), `store` (downloads kept in the browser) |

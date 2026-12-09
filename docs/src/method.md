@@ -67,6 +67,13 @@ Two checks guard the placement:
   of the list. If another gene fits at least as well, the placement is
   marked `ambiguous_locus`. Its differences are still judged, and the
   output says that the sequence alone does not tell the two genes apart.
+  Every allele of the two genes is then also placed on the other gene
+  and judged there by its own differences (`other_genes.tsv`), so that
+  both placements can be compared. With `--remap` an allele that fits
+  another gene better is placed on that gene and judged with its alleles.
+  In the IGHV example 51 alleles fit another gene better, most of them
+  alleles named IGHV1-69 that fit IGHV1-69D; placing them there changes
+  six verdicts, four of them from `inconclusive` to `supported`.
 
 **Genes the reference lacks.** Four IGHV genes are absent from GRCh38 and
 present in GRCh37. Their alleles are placed and judged on GRCh37, with the
