@@ -56,14 +56,17 @@ export function stratumWords(build, stratum) {
   return from.estimated ? `the study ${group}, relayed by dbSNP` : `the ${groupTitle(build, name, group)} group of ${from.title}`;
 }
 
-/** The population that gives a base its support, by the titles of its
- *  dataset and of its group, as the rows of `populations` name them;
- *  null if the base was never seen. */
+/** The population that gives a base its support: the titles of its
+ *  dataset and of its group, as the rows of `populations` name them, and
+ *  its counts; null if the base was never seen. */
 export function supportFrom(v) {
   if (!given(v.support_from)) return null;
   const [name, group] = v.support_from.split(':');
   const from = dataset(v.build, name);
-  return from ? { source: from.title, group: groupTitle(v.build, name, group) } : null;
+  if (!from) return null;
+  const title = groupTitle(v.build, name, group);
+  const row = populations(v).find((source) => source.source === from.title)?.rows.find((r) => r.name === title);
+  return { source: from.title, group: title, ac: row ? row.ac : NaN, an: row ? row.an : NaN, estimated: Boolean(row && row.estimated) };
 }
 
 /** Every population that looked at a difference, with its counts:

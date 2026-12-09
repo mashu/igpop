@@ -180,9 +180,10 @@ const examined = (g) => (g.total && g.total.an > 0 ? `${g.source} (${g.total.an.
 export const barWidth = (af) => `${Math.max(2, Math.min(100, ((Math.log10(af) - LOG_MIN) / -LOG_MIN) * 100))}%`;
 
 /** Under the populations of a popup: what their counts come to. The
- *  lowest plausible frequency is that of one population, marked in the
- *  rows above; it is not compared with a limit itself but gives the
- *  score, so the line says which frequency reaches the limit of the score. */
+ *  lines above give what was observed; the lowest plausible frequency is
+ *  computed from the counts of one population, marked above, and is not
+ *  compared with a limit itself but gives the score. So the notes say
+ *  which counts it is computed from, and what a base needs. */
 export function supportFoot(v) {
   const support = number(v.support);
   if (!(support > 0) && !given(v.score)) return null;
@@ -190,15 +191,16 @@ export function supportFoot(v) {
   const model = scoreModel();
   const limit = state.limit ?? 2;
   const needed = model && given(v.score) && v.score_basis !== 'borrowed' ? model.supportAt(limit) : NaN;
-  const notes = [
-    from ? `\u25B8 ${from.group === from.source ? from.source : `${from.group}, ${from.source}`}: the population in which the base is most firmly established.` : null,
-    given(v.score) ? `To be supported, a base needs a score of ${limit} or more.${needed > 0 ? ` In this analysis that takes a lowest plausible frequency of ${percent(needed)} or more; ${support > 0 ? `this base has ${percent(support)}` : 'this base was never seen'}.` : ''}` : null,
-  ].filter(Boolean);
+  const where = from ? (from.group === from.source ? from.source : `${from.group}, ${from.source}`) : '';
+  const counted = from && from.an > 0
+    ? ` (${from.estimated ? 'about ' : ''}${from.ac.toLocaleString('en')} of ${from.an.toLocaleString('en')}, observed ${from.ac >= from.an ? 'in all' : shareText(from.ac, from.an, from.estimated)})`
+    : '';
   return [
     el('span', { class: 'tip-foot' },
       support > 0 ? el('span', {}, 'Lowest plausible frequency ', el('b', { text: percent(support) })) : el('span', { text: 'Never seen' }),
       given(v.score) ? el('span', {}, 'Score ', el('b', { text: scoreText(Number(v.score)) })) : null),
-    notes.length ? el('span', { class: 'tip-none', text: notes.join(' ') }) : null,
+    from ? el('span', { class: 'tip-none', text: `Computed, not observed: the lowest frequency that the counts of \u25B8 ${where}${counted} still allow. No other population gives a higher value.` }) : null,
+    given(v.score) ? el('span', { class: 'tip-none', text: `To be supported, a base needs a score of ${limit} or more.${needed > 0 ? ` In this analysis that takes a lowest plausible frequency of ${percent(needed)} or more; ${support > 0 ? `this base has ${percent(support)}` : 'this base was never seen'}.` : ''}` }) : null,
   ];
 }
 
@@ -228,7 +230,7 @@ function peoplePopup(v) {
   if (without.length) blocks.push(el('span', { class: 'tip-none', text: `${carried.length ? 'Not seen in' : 'Looked for and seen nowhere'}: ${without.map(examined).join('; ')}.` }));
   return el('span', { class: 'people-tip' },
     blocks.length ? blocks : el('span', { text: 'No dataset has a record of this base at this position.' }),
-    carried.length ? el('span', { class: 'tip-none', text: 'Counts are chromosomes. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
+    carried.length ? el('span', { class: 'tip-none', text: 'Observed: chromosomes that carry the base, of those examined. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
     supportFoot(v));
 }
 

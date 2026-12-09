@@ -85,9 +85,10 @@ function carriers(cell, more = null) {
     if (mine && !whole) line(mine.name, mine.ac, mine.an, mine.estimated, 'tip-best tip-sub');
   }
   return el('span', { class: 'people-tip' },
-    lines.length ? el('span', { class: 'tip-rows' }, lines) : el('span', { text: cell.verdict === 'not_assessed' ? 'No population data could be read for this position.' : 'No dataset has seen this base at this position.' }),
+    lines.length ? el('span', { class: 'tip-rows' },
+      ['', '', 'carry it, of examined', 'observed'].map((text) => el('span', { class: 'tip-col', text })), lines) : el('span', { text: cell.verdict === 'not_assessed' ? 'No population data could be read for this position.' : 'No dataset has seen this base at this position.' }),
     without.length && lines.length ? el('span', { class: 'tip-none', text: `Not seen in: ${without.join('; ')}.` }) : null,
-    lines.length ? el('span', { class: 'tip-none', text: 'Chromosomes that carry this base, of those examined. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
+    lines.length ? el('span', { class: 'tip-none', text: 'Observed: chromosomes that carry this base, of those examined. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
     more,
     supportFoot(cell));
 }
