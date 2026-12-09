@@ -94,7 +94,29 @@ export function chips(filters) {
 
 // Frequencies are always percentages: one decimal from 1% up, two
 // significant digits below (0.70%, 0.0074%).
-export const percent = (af) => (!(af > 0) ? '0%' : af >= 0.01 ? `${(100 * af).toFixed(1)}%` : `${Number((100 * af).toPrecision(2))}%`);
+/** The share of the chromosomes examined that carry a base, beside its
+ *  counts. All and none are said in words: 100% and 0% would read as
+ *  statements about everybody, which the counts of a sample are not.
+ *  Counts worked out from a frequency get a percentage, marked as
+ *  approximate at either end. */
+export function shareText(ac, an, estimated = false) {
+  if (!(an > 0) || !Number.isFinite(ac)) return '';
+  if (estimated) return `${ac >= an || !(ac > 0) ? '~' : ''}${percent(ac / an)}`;
+  return ac >= an ? 'all' : ac > 0 ? percent(ac / an) : 'none';
+}
+
+export function percent(af) {
+  if (!(af > 0)) return '0%';
+  if (af >= 1) return '100%';
+  if (af < 0.01) return `${Number((100 * af).toPrecision(2))}%`;
+  // Close to all, but not all: with as many decimals as it takes not to
+  // print 100%, which only a share of exactly one is.
+  for (let decimals = 1; decimals <= 4; decimals += 1) {
+    const text = (100 * af).toFixed(decimals);
+    if (!text.startsWith('100')) return `${text}%`;
+  }
+  return 'over 99.9999%';
+}
 
 export const scoreText = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toPrecision(1));
 

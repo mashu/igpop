@@ -104,5 +104,5 @@ igpop variants --alleles my.fasta --supported-score 10 --confirm-score 0.3 -o st
 ```
 
 Section 5 of the report says at which support the score crosses each limit
-(0.42% and 0.024% for the defaults in the IGHV example), so you can see
+(0.41% and 0.024% for the defaults in the IGHV example), so you can see
 what a limit means in terms of frequency.

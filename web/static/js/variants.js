@@ -2,11 +2,11 @@
 // difference when it is opened.
 
 import { el, explain, hint, plural, svg } from './dom.js?v=BUILD';
-import { ancestryLegend, failures, frequencies, populations, stratumWords } from './populations.js?v=BUILD';
+import { ancestryLegend, failures, frequencies, populations, stratumWords, supportFrom } from './populations.js?v=BUILD';
 import { comparison, scoreModel } from './score.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
 import { given, number } from './tsv.js?v=BUILD';
-import { SITE_QC, badge, chips, pct, percent, scoreText } from './words.js?v=BUILD';
+import { SITE_QC, badge, chips, pct, percent, scoreText, shareText } from './words.js?v=BUILD';
 
 /** The key to the frequency lines, shown with each table of differences. */
 function frequencyLegend() {
@@ -128,7 +128,7 @@ function evidencePanel(v) {
     el('th', { scope: 'row', text: r.name }),
     el('td', {}, el('span', { class: `bar-fill a-${r.ancestry}`, style: `--share:${(100 * share(r)) / top}%` })),
     el('td', { class: 'num', text: Number.isFinite(r.ac) && r.an ? `${r.estimated ? 'about ' : ''}${r.ac.toLocaleString('en')} of ${r.an.toLocaleString('en')}` : '' }),
-    el('td', { class: 'num', text: percent(share(r)) }));
+    el('td', { class: 'num', text: Number.isFinite(r.ac) && r.an ? shareText(r.ac, r.an, r.estimated) : percent(share(r)) }));
   const kind = { SNV: 'single-base change', INS: 'insertion', DEL: 'deletion' }[v.type] || v.type;
   return el('div', { class: 'evidence' },
     el('div', { class: 'evidence-part' },
@@ -179,23 +179,49 @@ const examined = (g) => (g.total && g.total.an > 0 ? `${g.source} (${g.total.an.
  *  million to 100%. */
 export const barWidth = (af) => `${Math.max(2, Math.min(100, ((Math.log10(af) - LOG_MIN) / -LOG_MIN) * 100))}%`;
 
+/** Under the populations of a popup: what their counts come to. The
+ *  lowest plausible frequency is that of one population, marked in the
+ *  rows above; it is not compared with a limit itself but gives the
+ *  score, so the line says which frequency reaches the limit of the score. */
+export function supportFoot(v) {
+  const support = number(v.support);
+  if (!(support > 0) && !given(v.score)) return null;
+  const from = support > 0 ? supportFrom(v) : null;
+  const model = scoreModel();
+  const limit = state.limit ?? 2;
+  const needed = model && given(v.score) && v.score_basis !== 'borrowed' ? model.supportAt(limit) : NaN;
+  const notes = [
+    from ? `\u25B8 ${from.group === from.source ? from.source : `${from.group}, ${from.source}`}: the population in which the base is most firmly established.` : null,
+    given(v.score) ? `The verdict follows the score: supported from ${limit}${needed > 0 ? `, which a frequency of ${percent(needed)} reaches in this analysis` : ''}.` : null,
+  ].filter(Boolean);
+  return [
+    el('span', { class: 'tip-foot' },
+      support > 0 ? el('span', {}, 'Lowest plausible frequency ', el('b', { text: percent(support) })) : el('span', { text: 'Never seen' }),
+      given(v.score) ? el('span', {}, 'Score ', el('b', { text: scoreText(Number(v.score)) })) : null),
+    notes.length ? el('span', { class: 'tip-none', text: notes.join(' ') }) : null,
+  ];
+}
+
 /** The population data of one difference, briefly, for a popup: per
  *  source the chromosomes that carry it, and the populations where it is
  *  most frequent as bars on the scale of the frequency line. */
 function peoplePopup(v) {
   const [carried, without] = bySeen(populations(v));
-  const support = number(v.support);
+  const best = supportFrom(v);
   const blocks = carried.map((g) => {
     const seen = g.rows.filter((r) => share(r) > 0).sort((x, y) => share(y) - share(x));
+    // The population the support is from is shown whatever its rank.
+    const mine = best && best.source === g.source ? seen.find((r) => r.name === best.group) : null;
     const top = seen.slice(0, 3);
+    if (mine && !top.includes(mine)) top.push(mine);
     return el('span', { class: 'tip-source' },
       el('span', { class: 'tip-head' }, el('b', { text: g.source }),
         g.total && g.total.an > 0 ? el('span', { text: `${g.total.ac.toLocaleString('en')} of ${g.total.an.toLocaleString('en')}` }) : null),
       el('span', { class: 'tip-rows' }, top.flatMap((r) => [
-        el('span', { class: 'tip-name', text: r.name }),
+        el('span', { class: `tip-name${r === mine ? ' tip-best' : ''}`, text: r.name }),
         el('span', { class: 'tip-track' }, el('i', { class: `a-${r.ancestry}`, style: `width:${barWidth(share(r))}` })),
         el('span', { class: 'tip-count', text: Number.isFinite(r.ac) && r.an ? `${r.estimated ? '~' : ''}${r.ac.toLocaleString('en')} of ${r.an.toLocaleString('en')}` : '' }),
-        el('span', { class: 'tip-share', text: percent(share(r)) }),
+        el('span', { class: 'tip-share', text: Number.isFinite(r.ac) && r.an ? shareText(r.ac, r.an, r.estimated) : percent(share(r)) }),
       ])),
       seen.length > top.length ? el('span', { class: 'tip-none', text: `and ${plural(seen.length - top.length, 'more population')}` }) : null);
   });
@@ -203,9 +229,7 @@ function peoplePopup(v) {
   return el('span', { class: 'people-tip' },
     blocks.length ? blocks : el('span', { text: 'No dataset has a record of this base at this position.' }),
     carried.length ? el('span', { class: 'tip-none', text: 'Counts are chromosomes. Bars run from 0.0001% to 100% in steps of ten; the line marks 1%.' }) : null,
-    support > 0 || given(v.score) ? el('span', { class: 'tip-foot' },
-      support > 0 ? el('span', {}, 'Lowest plausible frequency ', el('b', { text: percent(support) })) : el('span', { text: 'Never seen' }),
-      given(v.score) ? el('span', {}, 'Score ', el('b', { text: scoreText(Number(v.score)) })) : null) : null);
+    supportFoot(v));
 }
 
 export function variantTable(variants, opened) {

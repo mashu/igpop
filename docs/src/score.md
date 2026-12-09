@@ -99,7 +99,7 @@ Some points on it:
 Read the line for 3% as: a variant shown to reach 3% in some population is
 11 times more typical of real variants than of arbitrary changes, and only
 2.0% of all possible changes (as weighted) are supported that well. The
-score reaches 2, the default limit for `supported`, at a support of 0.42%
+score reaches 2, the default limit for `supported`, at a support of 0.41%
 (95% interval 0.24% to 0.71%); it reaches 10 at 2.7% and falls to 0.1 at
 0.024%.
 
@@ -139,7 +139,7 @@ of populations with different age structures.
 It assumes that errors are as rich in transitions as real variation. If
 they are less so, the scores are somewhat too low, which is the safe side.
 In the example the weighting raised the support needed for a score of 2
-from 0.29% to 0.42% and moved 15 candidates from `supported` to
+from 0.29% to 0.41% and moved 15 candidates from `supported` to
 `inconclusive`. The shares are written to `score_model.tsv`
 (`transitions_trusted`, `transitions_arbitrary`), and `--score-points`
 writes every point with its weight.
@@ -255,7 +255,7 @@ Checked on the IGHV example; the paper shows the figures.
 
   | Limit for `supported` | Reached at a support of | IGHV alleles supported (of 519) | Artificial substitutions supported (of 3,000) |
   |---:|---:|---:|---:|
-  | 2 (default) | 0.42% | 424 | 2.2% |
+  | 2 (default) | 0.41% | 424 | 2.2% |
   | 3 | 0.65% | 413 | 1.7% |
   | 5 | 1.2% | 393 | 1.3% |
   | 10 | 2.7% | 388 | 1.3% |

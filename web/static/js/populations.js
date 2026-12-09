@@ -56,6 +56,16 @@ export function stratumWords(build, stratum) {
   return from.estimated ? `the study ${group}, relayed by dbSNP` : `the ${groupTitle(build, name, group)} group of ${from.title}`;
 }
 
+/** The population that gives a base its support, by the titles of its
+ *  dataset and of its group, as the rows of `populations` name them;
+ *  null if the base was never seen. */
+export function supportFrom(v) {
+  if (!given(v.support_from)) return null;
+  const [name, group] = v.support_from.split(':');
+  const from = dataset(v.build, name);
+  return from ? { source: from.title, group: groupTitle(v.build, name, group) } : null;
+}
+
 /** Every population that looked at a difference, with its counts:
  *  [{ source, total: {ac, an}, note, rows: [{ name, ancestry, ac, an, estimated }] }],
  *  one entry per dataset, in the order of datasets.tsv. */
