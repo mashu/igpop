@@ -6,8 +6,53 @@ use clap::{Parser, Subcommand};
 use igpop::{Choice, Config, Text};
 use std::path::{Path, PathBuf};
 
+const ABOUT: &str = "\
+Do population data support your germline alleles?
+
+igpop places each allele on the gene it is named after, finds where it
+differs from the reference genome, and looks up every such base in
+1000 Genomes, gnomAD, dbSNP and four further datasets. Each allele gets a
+verdict (supported, inconclusive or needs_confirmation) with the reason
+and the numbers behind it.";
+
+const START: &str = "\
+Start with:
+  igpop variants --alleles my_alleles.fasta -o results/my_run
+
+Then read results/my_run.report.md. `igpop variants --help` explains every option.";
+
+const EXAMPLES: &str = "\
+Examples:
+  Human IGH alleles, everything by default (data are read from the internet,
+  about 150 MB the first time; later runs use the cache):
+      igpop variants --alleles ighv.fasta -o results/ighv
+
+  Ask for stronger evidence before an allele counts as supported:
+      igpop variants --alleles ighv.fasta --supported-score 10 -o strict
+
+  Say yourself which alleles are trusted, and decide two alleles by name:
+      igpop variants --alleles ighv.fasta --trusted database.txt \\
+          --include keep.txt --exclude drop.txt -o curated
+
+  Another locus: give the positions of its genes:
+      igpop variants --alleles trbv.fasta --coords trb.tsv -o trbv
+
+  A small set (D or J genes) scored with the curve of a larger run:
+      igpop variants --alleles ighj.fasta --calibration results/ighv.score_model.tsv -o ighj
+
+What is written (<prefix> is the value of --out):
+  <prefix>.report.md       read this first: the result in words
+  <prefix>.final.tsv       the final table: alleles that passed
+  <prefix>.final.fasta     their sequences
+  <prefix>.alleles.tsv     every allele with its verdict and reason
+  <prefix>.variants.tsv    every difference with its support and score
+  <prefix>.positions.tsv   every base an allele was judged by
+  and the population counts, alignments and score curve behind them.
+
+Documentation: https://mashu.github.io/igpop/   Web app: https://mashu.github.io/igpop/app/";
+
 #[derive(Parser)]
-#[command(version, about)]
+#[command(version, about = ABOUT, after_help = START, arg_required_else_help = true)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -15,134 +60,217 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Align alleles to their loci, call variants, judge them against population data.
-    Variants(Args),
+    /// Judge the alleles of a FASTA file against population data.
+    #[command(arg_required_else_help = true, after_help = EXAMPLES, after_long_help = EXAMPLES)]
+    Variants(Box<Args>),
+}
+
+const INPUT: &str = "Input";
+const OUTPUT: &str = "Output";
+const TRUSTED: &str = "Trusted alleles and candidates";
+const LIMITS: &str = "Limits of the verdict";
+const FINAL: &str = "Final table";
+const DATA: &str = "Population data (by default read from the internet)";
+const HAPLOTYPES: &str = "Haplotype check";
+const PLACEMENT: &str = "Placing alleles on their genes";
+const CACHE: &str = "Cache";
+
+/// A share between 0 and 1.
+fn share(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(value) if value > 0.0 && value < 1.0 => Ok(value),
+        _ => Err("give a number between 0 and 1, such as 0.01 for 1%".to_string()),
+    }
+}
+
+/// A score: any number above 0.
+fn score(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(value) if value > 0.0 && value.is_finite() => Ok(value),
+        _ => Err("give a number above 0; a score of 1 means the data point neither way".to_string()),
+    }
 }
 
 #[derive(Parser)]
 struct Args {
-    /// Allele FASTA; names like IGHV1-69*01 (gene = text before '*').
-    #[arg(long)]
+    /// Your alleles, as a FASTA file. Required.
+    ///
+    /// Each sequence must be named after its gene: the gene is the text
+    /// before `*`, as in IGHV1-69*01 or IGHV1-69*01_S1234.
+    #[arg(long, value_name = "FASTA", help_heading = INPUT)]
     alleles: PathBuf,
-    /// Coordinates TSV: gene, build, contig, start, end, strand.
-    /// Default: the human IGH table shipped with igpop.
-    #[arg(long)]
+    /// Positions of the genes. Default: human IGH, built in.
+    ///
+    /// A tab-separated table with the columns gene, build, contig, start,
+    /// end, strand. Needed for any locus other than human IGH.
+    #[arg(long, value_name = "TSV", help_heading = INPUT)]
     coords: Option<PathBuf>,
-    /// Genome build to process: 38 / GRCh38 / hg38 or 37 / GRCh37 / hg19.
-    /// Only coordinate rows on this build are used.
-    #[arg(long, default_value = "38")]
+    /// Reference genome: 38 (GRCh38, hg38) or 37 (GRCh37, hg19).
+    ///
+    /// Genes that this genome lacks are judged on the other one, with its
+    /// own data, unless --single-build is given.
+    #[arg(long, value_name = "BUILD", default_value = "38", help_heading = INPUT)]
     build: String,
-    /// TSV of `allele<TAB>gene` for alleles whose locus is not the gene in
-    /// their name (e.g. IGHV4-4*01 -> IGHV4-4B). `#` lines are skipped.
-    /// Default with the shipped coordinates: the shipped alias table.
-    #[arg(long)]
+    /// Alleles that belong to a gene other than the one in their name.
+    ///
+    /// A tab-separated table: allele (or gene), then the gene to place it
+    /// on, e.g. `IGHV4-4*01<TAB>IGHV4-4B`. Lines starting with `#` are
+    /// skipped. Default with the built-in positions: the built-in table.
+    #[arg(long, value_name = "TSV", help_heading = INPUT)]
     gene_aliases: Option<PathBuf>,
-    /// Output prefix: <prefix>.report.md, <prefix>.{final,alleles,variants,alignments}.tsv, ...
-    #[arg(long, short, default_value = "igpop")]
-    out: String,
 
-    /// Text that marks an allele name as a candidate rather than trusted.
-    #[arg(long, default_value = "_S")]
+    /// Where to write: every file is named <PREFIX>.<something>.
+    ///
+    /// May contain a folder, as in `results/ighv`; the folder is made if
+    /// it does not exist.
+    #[arg(long, short, value_name = "PREFIX", default_value = "igpop", help_heading = OUTPUT)]
+    out: String,
+    /// Also write <PREFIX>.score_points.tsv, the points behind the score curve.
+    ///
+    /// Every single-base change the score of this run was calibrated on,
+    /// with its kind, weight and support, so that the fit can be repeated
+    /// and examined.
+    #[arg(long, help_heading = OUTPUT)]
+    score_points: bool,
+
+    /// Alleles with this text in their name are candidates; all others are trusted.
+    ///
+    /// Trusted alleles show what real variation looks like and calibrate
+    /// the score; candidates are the alleles in question. Both are judged.
+    #[arg(long, value_name = "TEXT", default_value = "_S", help_heading = TRUSTED)]
     candidate_marker: String,
-    /// File listing trusted allele names, one per line; replaces the marker
-    /// rule. Trusted alleles show what real variation looks like and
-    /// calibrate the score.
-    #[arg(long)]
+    /// Names of the trusted alleles, one per line. Replaces --candidate-marker.
+    #[arg(long, value_name = "FILE", help_heading = TRUSTED)]
     trusted: Option<PathBuf>,
-    /// Use the score curve of an earlier run's <prefix>.score_model.tsv.
-    /// Default: calibrate on this run, or, with fewer than 30 trusted
-    /// single-base variants, use the built-in human IGHV calibration.
-    #[arg(long)]
+    /// Score curve of an earlier run (its <PREFIX>.score_model.tsv).
+    ///
+    /// Default: the curve is fitted to this run. A run with fewer than 30
+    /// trusted single-base variants (D and J genes, small sets) uses the
+    /// built-in human IGHV curve.
+    #[arg(long, value_name = "TSV", help_heading = TRUSTED)]
     calibration: Option<PathBuf>,
-    /// Allele frequency a variant must demonstrably reach, in at least one
-    /// population, to be classed `common`.
-    #[arg(long, default_value_t = 0.01)]
-    common: f64,
-    /// A variant with at least this score is `supported`.
-    #[arg(long, default_value_t = 2.0)]
+
+    /// A base is `supported` from this score.
+    ///
+    /// The score says how many times more typical the population support
+    /// of a base is of real variants than of arbitrary changes. 2 asks
+    /// that the data point clearly one way; 10 asks for strong evidence.
+    #[arg(long, value_name = "SCORE", default_value_t = 2.0, value_parser = score, help_heading = LIMITS)]
     supported_score: f64,
-    /// A variant with at most this score is `needs_confirmation`.
-    #[arg(long, default_value_t = 0.1)]
+    /// A base `needs_confirmation` at or below this score.
+    ///
+    /// Between the two limits a base is `inconclusive`. An allele takes
+    /// the verdict of its weakest base.
+    #[arg(long, value_name = "SCORE", default_value_t = 0.1, value_parser = score, help_heading = LIMITS)]
     confirm_score: f64,
-    /// The exact sequence of an allele, found on phased chromosomes, makes
-    /// it `supported` if fewer than this share of arbitrary single-base
+    /// A base is `common`, and supported whatever its score, from this frequency.
+    ///
+    /// The frequency must be demonstrated in at least one population,
+    /// after correction for the number of populations looked at.
+    #[arg(long, value_name = "SHARE", default_value_t = 0.01, value_parser = share, help_heading = LIMITS)]
+    common: f64,
+    /// How rarely chance may match an allele found on phased chromosomes.
+    ///
+    /// An allele whose exact sequence is found on phased chromosomes is
+    /// `supported` if fewer than this share of arbitrary single-base
     /// changes of real chromosomes are found as often.
-    #[arg(long, default_value_t = 0.05)]
+    #[arg(long, value_name = "SHARE", default_value_t = 0.05, value_parser = share, help_heading = LIMITS)]
     coincidence: f64,
 
-    /// Reference FASTA: a path or URL with .fai (and .gzi if bgzipped).
-    /// Default: the 1000 Genomes reference for --build, read remotely.
-    #[arg(long)]
-    reference: Option<String>,
-    /// 1000 Genomes 30x site-level VCF (bgzip + .tbi), path or URL;
-    /// `{contig}` is replaced by the contig name. Default for GRCh38.
-    #[arg(long)]
-    vcf: Option<String>,
-    /// gnomAD genomes sites VCF (bgzip + .tbi), path or URL with `{contig}`.
-    /// Default for GRCh38: gnomAD v4.1 genomes.
-    #[arg(long)]
-    gnomad: Option<String>,
-    /// Do not use gnomAD.
-    #[arg(long)]
+    /// Names of alleles to put into the final table whatever their verdict.
+    ///
+    /// One name per line. Without this, the final table holds the alleles
+    /// that are `supported` or identical to the reference.
+    #[arg(long, value_name = "FILE", help_heading = FINAL)]
+    include: Option<PathBuf>,
+    /// Names of alleles to leave out of the final table whatever their verdict.
+    #[arg(long, value_name = "FILE", help_heading = FINAL)]
+    exclude: Option<PathBuf>,
+
+    /// Read no population data: place the alleles and list their differences only.
+    #[arg(long, help_heading = DATA)]
+    no_frequencies: bool,
+    /// Do not read gnomAD.
+    #[arg(long, help_heading = DATA)]
     no_gnomad: bool,
-    /// dbSNP VCF (bgzip + .tbi): rsIDs, the COMMON flag and the frequencies
-    /// relayed from other projects. Default: the latest release for --build.
-    #[arg(long)]
-    dbsnp: Option<String>,
-    /// Do not use dbSNP.
-    #[arg(long)]
+    /// Do not read dbSNP (no rsIDs, no relayed studies).
+    #[arg(long, help_heading = DATA)]
     no_dbsnp: bool,
+    /// Studies relayed by dbSNP to leave out, separated by commas.
+    ///
+    /// SGDP_PRJ often rests on one or two genomes per site. A study that
+    /// repeats a dataset read directly (1000 Genomes, gnomAD genomes) is
+    /// left out automatically.
+    #[arg(long, value_name = "NAMES", default_value = "SGDP_PRJ", help_heading = DATA)]
+    dbsnp_exclude: String,
+    /// Your own copy of the reference genome (FASTA with .fai; .gzi if bgzipped).
+    ///
+    /// A path or URL. Default: the 1000 Genomes reference for --build.
+    #[arg(long, value_name = "PATH|URL", help_heading = DATA)]
+    reference: Option<String>,
+    /// Your own copy of the 1000 Genomes high-coverage sites (VCF, bgzip + .tbi).
+    ///
+    /// A path or URL; `{contig}` is replaced by the name of the contig.
+    #[arg(long, value_name = "PATH|URL", help_heading = DATA)]
+    vcf: Option<String>,
+    /// Your own copy of the gnomAD genomes sites (VCF, bgzip + .tbi).
+    ///
+    /// A path or URL; `{contig}` is replaced by the name of the contig.
+    /// Default for GRCh38: gnomAD v4.1 genomes.
+    #[arg(long, value_name = "PATH|URL", help_heading = DATA)]
+    gnomad: Option<String>,
+    /// Your own copy of dbSNP (VCF, bgzip + .tbi).
+    ///
+    /// Default: the latest release for --build.
+    #[arg(long, value_name = "PATH|URL", help_heading = DATA)]
+    dbsnp: Option<String>,
     /// For evaluation only: leave out ALFA, GenomeAsia, ToMMo and WBBC.
     #[arg(long, hide = true)]
     no_more_datasets: bool,
-    /// dbSNP frequency datasets left out of the evidence, comma-separated.
-    /// Default: SGDP_PRJ, whose per-site samples are often one or two
-    /// genomes. Re-reports of a source read directly in the same run
-    /// (1000 Genomes, gnomAD genomes) are left out automatically.
-    #[arg(long, default_value = "SGDP_PRJ")]
-    dbsnp_exclude: String,
-    /// Phased 1000 Genomes panel (bgzip + .tbi) with genotypes, path or URL
-    /// with `{contig}`, for the haplotype check. Default for GRCh38.
-    #[arg(long)]
-    phased_vcf: Option<String>,
-    /// Sample table of the phased panel: family, sample, father, mother,
-    /// sex, population, superpopulation. Default: the 1000 Genomes table.
-    #[arg(long)]
-    pedigree: Option<String>,
+
     /// Skip the haplotype check.
-    #[arg(long)]
+    ///
+    /// The check asks whether the whole sequence of an allele is found on
+    /// phased chromosomes of the 1000 Genomes Project.
+    #[arg(long, help_heading = HAPLOTYPES)]
     no_haplotypes: bool,
-    /// Read no population data at all: alignments and variants only.
-    #[arg(long)]
-    no_frequencies: bool,
-    /// Directory where downloaded regions are kept for later runs.
-    #[arg(long, default_value = ".igpop_cache")]
+    /// Your own copy of the phased 1000 Genomes panel (VCF with genotypes, bgzip + .tbi).
+    ///
+    /// A path or URL; `{contig}` is replaced by the name of the contig.
+    #[arg(long, value_name = "PATH|URL", help_heading = HAPLOTYPES)]
+    phased_vcf: Option<String>,
+    /// Sample table of the phased panel. Default: that of the 1000 Genomes Project.
+    ///
+    /// Columns: family, sample, father, mother, sex, population,
+    /// superpopulation.
+    #[arg(long, value_name = "PATH|URL", help_heading = HAPLOTYPES)]
+    pedigree: Option<String>,
+
+    /// An allele less identical to its gene than this gets no differences called.
+    #[arg(long, value_name = "SHARE", default_value_t = 0.9, value_parser = share, help_heading = PLACEMENT)]
+    min_identity: f64,
+    /// Place an allele whose gene has no position on the gene its sequence fits best.
+    #[arg(long, help_heading = PLACEMENT)]
+    place_unknown: bool,
+    /// Do not judge genes that --build lacks on the other genome.
+    #[arg(long, help_heading = PLACEMENT)]
+    single_build: bool,
+    /// Do not compare each allele with every other gene.
+    ///
+    /// The comparison marks alleles that fit another gene at least as
+    /// well as their own (`ambiguous_locus`).
+    #[arg(long, help_heading = PLACEMENT)]
+    no_paralog_check: bool,
+    /// Reference bases read on each side of a gene.
+    #[arg(long, value_name = "BASES", default_value_t = 100, help_heading = PLACEMENT)]
+    flank: u64,
+
+    /// Folder where downloaded regions are kept for later runs.
+    #[arg(long, value_name = "FOLDER", default_value = ".igpop_cache", help_heading = CACHE)]
     cache_dir: PathBuf,
     /// Neither read nor write the cache.
-    #[arg(long)]
+    #[arg(long, help_heading = CACHE)]
     no_cache: bool,
-
-    /// Reference bases added on each side of a locus.
-    #[arg(long, default_value_t = 100)]
-    flank: u64,
-    /// Alignments below this identity are reported but yield no variants.
-    #[arg(long, default_value_t = 0.9)]
-    min_identity: f64,
-    /// Place an allele whose gene is not in the coordinates table on the
-    /// locus its sequence fits best.
-    #[arg(long)]
-    place_unknown: bool,
-    /// Do not judge genes that are missing from --build on another build.
-    #[arg(long)]
-    single_build: bool,
-    /// Skip scoring every allele against every other locus.
-    #[arg(long)]
-    no_paralog_check: bool,
-    /// Also write `<prefix>.score_points.tsv`: every single-base change the
-    /// score of this run was calibrated on, with its kind, weight and
-    /// support, so that the fit can be repeated and examined.
-    #[arg(long)]
-    score_points: bool,
 }
 
 fn read(path: &Path) -> Result<Text> {
@@ -173,6 +301,8 @@ impl Args {
         config.limits.supported = self.supported_score;
         config.limits.confirm = self.confirm_score;
         config.limits.coincidence = self.coincidence;
+        config.include = optional(&self.include)?;
+        config.exclude = optional(&self.exclude)?;
         config.reference = self.reference.clone();
         config.kgp = choice(&self.vcf, false);
         config.gnomad = choice(&self.gnomad, self.no_gnomad);
@@ -199,6 +329,9 @@ impl Args {
 fn main() -> Result<()> {
     let Command::Variants(args) = Cli::parse().command;
     let output = igpop::run(&args.config()?)?;
+    if let Some(folder) = Path::new(&args.out).parent().filter(|folder| !folder.as_os_str().is_empty()) {
+        std::fs::create_dir_all(folder).with_context(|| format!("making the folder {}", folder.display()))?;
+    }
     for (name, content) in &output.files {
         let path = format!("{}.{name}", args.out);
         std::fs::write(&path, content).with_context(|| format!("writing {path}"))?;

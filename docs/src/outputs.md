@@ -15,6 +15,7 @@ applicable or not available"; `-` in `evidence` means "no record".
 | `site_quality.tsv` | difference and dataset | what the dataset says about the site |
 | `datasets.tsv` | group of people of the run | size, whether it was used and why not |
 | `alleles.tsv`, `final.tsv` | allele | verdict, reason, haplotype check |
+| `final.fasta` | allele | the sequences of the final table |
 | `score_model.tsv`, `score_levels.tsv` | — | the score curve of the run |
 | `score_points.tsv` | — | with `--score-points`: every point the curve was fitted to |
 | `haplotype_calibration.tsv` | number of chromosomes | what a found haplotype is worth |
@@ -176,9 +177,11 @@ build; their number is the factor of the Bonferroni correction.
 
 ## `<prefix>.alleles.tsv` and `<prefix>.final.tsv`
 
-One row per allele. `alleles.tsv` holds every allele; `final.tsv` holds
-the rows with verdict `supported` (by frequency or by haplotype) or
-`matches_reference`, same columns.
+One row per allele. `alleles.tsv` holds every allele. `final.tsv` is the
+final table: the rows with verdict `supported` (by frequency or by
+haplotype) or `matches_reference`, same columns, plus the alleles named
+with `--include` and without those named with `--exclude`.
+`final.fasta` holds the sequences of the same alleles, as they were given.
 
 | Column | Meaning |
 |---|---|

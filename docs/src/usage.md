@@ -8,13 +8,20 @@ With no further options igpop uses the shipped human IGH coordinates and
 gene aliases, genome build GRCh38, and the default remote datasets. See
 [Quick start](quickstart.md).
 
-A run writes nine files, described in [Output files](outputs.md):
+Run `igpop variants` without anything else, or with `-h`, for the
+options in one screen; `--help` explains each of them in full and ends
+with examples.
+
+A run writes these files, described in [Output files](outputs.md). The
+folder of the prefix is made if it does not exist.
 
 ```
 results/ighv.report.md               read this first: results and checks in words
-results/ighv.final.tsv               alleles that passed
+results/ighv.final.tsv               the final table: alleles that passed
+results/ighv.final.fasta             their sequences
 results/ighv.alleles.tsv             every allele: verdict, why it failed, haplotype check
-results/ighv.variants.tsv            one row per allele variant, all evidence
+results/ighv.variants.tsv            one row per difference of an allele, all evidence
+results/ighv.positions.tsv           every base an allele was judged by
 results/ighv.alignments.txt          alignments to read by eye, one block per gene
 results/ighv.alignments.tsv          where each allele was placed
 results/ighv.score_model.tsv         the curve behind the score
@@ -27,56 +34,89 @@ results/ighv.datasets.tsv            the groups of people consulted, and which w
 
 ## Options
 
-### What to analyse
+The headings are those of `igpop variants --help`.
+
+### Input
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--alleles` | required | Allele FASTA. |
-| `--coords` | shipped human IGH table | Coordinates table, see [Input files](inputs.md). |
-| `--build` | `38` | `38`/`GRCh38`/`hg38` or `37`/`GRCh37`/`hg19`. Genes are placed on this build if it has them. |
-| `--place-unknown` | off | Place an allele whose gene is not in the coordinates table on the locus its sequence fits best, with a note, instead of leaving it `not_placed`. |
-| `--single-build` | off | Do not judge genes that are missing from `--build` on another build; they are `not_placed`. |
-| `--gene-aliases` | shipped table (with the shipped coordinates) | `allele<TAB>gene` table for alleles whose locus differs from the gene in their name. |
-| `-o`, `--out` | `igpop` | Output prefix. |
+| `--alleles` | required | Your alleles, as a FASTA file. Each sequence is named after its gene: the gene is the text before `*`. |
+| `--coords` | human IGH, built in | Positions of the genes, see [Input files](inputs.md). Needed for any other locus. |
+| `--build` | `38` | Reference genome: `38`/`GRCh38`/`hg38` or `37`/`GRCh37`/`hg19`. Genes are placed on it if it has them. |
+| `--gene-aliases` | built-in table (with the built-in positions) | `allele<TAB>gene` table for alleles that belong to a gene other than the one in their name. |
 
-### Score and verdict
+### Output
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--candidate-marker` | `_S` | Alleles whose name contains this text are candidates, all others are named trusted. |
+| `-o`, `--out` | `igpop` | Prefix of every file written; may contain a folder. |
+| `--score-points` | off | Also write `score_points.tsv`: every point the score curve was fitted to, with its weight. |
+
+### Trusted alleles and candidates
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--candidate-marker` | `_S` | Alleles with this text in their name are candidates, all others are trusted. |
 | `--trusted` | none | File of trusted allele names, one per line; replaces the marker rule. |
 | `--calibration` | automatic | Use the `score_model.tsv` of an earlier run. See [Automatic calibration](calibration.md). |
-| `--score-points` | off | Also write `score_points.tsv`: every point the score curve was fitted to, with its weight. |
-| `--common` | `0.01` | Allele frequency a variant must demonstrably reach in some population to be classed `common`. |
-| `--supported-score` | `2` | A variant with at least this score is `supported`. |
-| `--confirm-score` | `0.1` | A variant with at most this score is `needs_confirmation`. |
-| `--coincidence` | `0.05` | An allele found as an exact haplotype is `supported` if fewer than this share of arbitrary changes are found as often. |
 
-### Data sources
+### Limits of the verdict
 
 | Option | Default | Meaning |
 |---|---|---|
+| `--supported-score` | `2` | A base with at least this score is `supported`. |
+| `--confirm-score` | `0.1` | A base with at most this score is `needs_confirmation`. |
+| `--common` | `0.01` | Frequency a base must demonstrably reach in some population to be `common`, and supported whatever its score. |
+| `--coincidence` | `0.05` | An allele found as an exact haplotype is `supported` if fewer than this share of arbitrary changes are found as often. |
+
+### Final table
+
+`final.tsv` and `final.fasta` hold the alleles that are `supported` or
+identical to the reference. Two lists of names, one per line, decide
+single alleles by hand, as the ticks of the web app do.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--include` | none | Alleles to put into the final table whatever their verdict. |
+| `--exclude` | none | Alleles to leave out of it whatever their verdict. |
+
+### Population data
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--no-frequencies` | off | Read no population data at all: alignments and differences only. |
+| `--no-gnomad` | off | Do not read gnomAD. |
+| `--no-dbsnp` | off | Do not read dbSNP: no rsIDs, no COMMON flag, no relayed frequencies. |
+| `--dbsnp-exclude` | `SGDP_PRJ` | Studies relayed by dbSNP, separated by commas, to leave out of the evidence. |
 | `--reference` | 1000 Genomes FASTA for the build | Path or URL of a FASTA with `.fai` (and `.gzi` if bgzipped). |
 | `--vcf` | 1000 Genomes 30x annotated calls (GRCh38) | Site-level VCF with the `*_unrel` INFO fields; `{contig}` is replaced by the contig name. |
 | `--gnomad` | gnomAD v4.1 genomes (GRCh38) | gnomAD sites VCF; `{contig}` as above. |
-| `--no-gnomad` | off | Do not use gnomAD. |
-| `--no-frequencies` | off | Read no population data at all: alignments and variants only. |
-| `--phased-vcf` | 1000 Genomes 30x phased panel (GRCh38) | Phased VCF with genotypes for the [haplotype check](haplotypes.md); `{contig}` as above. |
-| `--pedigree` | 1000 Genomes sample table | Family, sample, father, mother, sex, population, superpopulation. |
-| `--no-haplotypes` | off | Skip the haplotype check. |
 | `--dbsnp` | latest dbSNP for the build | dbSNP VCF: rsIDs, COMMON flag and relayed frequencies. |
-| `--no-dbsnp` | off | Do not use dbSNP: no rsIDs, no COMMON flag, no relayed frequencies. |
-| `--dbsnp-exclude` | `SGDP_PRJ` | dbSNP frequency datasets, comma-separated, to leave out of the evidence. |
-| `--cache-dir` | `.igpop_cache` | Where downloaded VCF regions are kept. |
-| `--no-cache` | off | Neither read nor write the cache. |
 
-### Alignment
+### Haplotype check
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--flank` | `100` | Reference bases added on each side of a locus. |
-| `--min-identity` | `0.9` | Alignments below this are reported but give no variants. |
-| `--no-paralog-check` | off | Do not score each allele against every other locus (faster). |
+| `--no-haplotypes` | off | Skip the [haplotype check](haplotypes.md). |
+| `--phased-vcf` | 1000 Genomes 30x phased panel (GRCh38) | Phased VCF with genotypes; `{contig}` as above. |
+| `--pedigree` | 1000 Genomes sample table | Family, sample, father, mother, sex, population, superpopulation. |
+
+### Placing alleles on their genes
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--min-identity` | `0.9` | An allele less identical to its gene than this is reported but gets no differences called. |
+| `--place-unknown` | off | Place an allele whose gene has no position on the gene its sequence fits best, with a note, instead of leaving it `not_placed`. |
+| `--single-build` | off | Do not judge genes that are missing from `--build` on another build; they are `not_placed`. |
+| `--no-paralog-check` | off | Do not compare each allele with every other gene (faster). |
+| `--flank` | `100` | Reference bases read on each side of a gene. |
+
+### Cache
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--cache-dir` | `.igpop_cache` | Folder where downloaded regions are kept. |
+| `--no-cache` | off | Neither read nor write the cache. |
 
 ## Downloads and the cache
 

@@ -417,8 +417,9 @@ pub(super) fn write_report(r: &View) -> String {
         ),
         (
             "final.tsv",
-            "only the alleles that passed (`supported` or `matches_reference`), same columns",
+            "the final table: the alleles that passed (`supported` or `matches_reference`), and those put in or left out by name (`--include`, `--exclude`); same columns",
         ),
+        ("final.fasta", "the sequences of the alleles of the final table, as they were given"),
         (
             "variants.tsv",
             "one row per difference from the reference genome, with all population evidence",

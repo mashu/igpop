@@ -26,7 +26,7 @@ read my_run.report.md first
    which need a second look and why, and whether the run itself is healthy.
    It is plain text (Markdown); any text editor shows it, and GitHub, VS Code
    or RStudio render the tables.
-2. **`my_run.final.tsv`**: the alleles that passed.
+2. **`my_run.final.tsv`** and **`my_run.final.fasta`**: the alleles that passed, and their sequences.
    **`my_run.alleles.tsv`**: all alleles, as a table for Excel or R. The
    first columns are `verdict`, `filters` (why it did not pass), `reason`,
    `notes` and `hap_status` (was the whole combination of variants found
