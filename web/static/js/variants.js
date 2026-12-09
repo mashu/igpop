@@ -192,7 +192,7 @@ export function supportFoot(v) {
   const needed = model && given(v.score) && v.score_basis !== 'borrowed' ? model.supportAt(limit) : NaN;
   const notes = [
     from ? `\u25B8 ${from.group === from.source ? from.source : `${from.group}, ${from.source}`}: the population in which the base is most firmly established.` : null,
-    given(v.score) ? `The verdict follows the score: supported from ${limit}${needed > 0 ? `, which a frequency of ${percent(needed)} reaches in this analysis` : ''}.` : null,
+    given(v.score) ? `To be supported, a base needs a score of ${limit} or more.${needed > 0 ? ` In this analysis that takes a lowest plausible frequency of ${percent(needed)} or more; ${support > 0 ? `this base has ${percent(support)}` : 'this base was never seen'}.` : ''}` : null,
   ].filter(Boolean);
   return [
     el('span', { class: 'tip-foot' },

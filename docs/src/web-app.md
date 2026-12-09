@@ -255,8 +255,9 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   score. The lowest plausible frequency is that of one population, the one
   in which the base is most firmly established; that population is marked
   with ▸. The frequency is not held against a limit itself: the verdict
-  follows the score, and the line under the two numbers says which
-  frequency reaches the limit of the score in this analysis. No number is
+  follows the score. The line under the two numbers says which score a
+  base needs to be supported, which lowest plausible frequency that takes
+  in this analysis, and what the base has. No number is
   ever rounded to 100% or 0%: a value just below 100% is written out, as
   99.998%, and where all or none of the chromosomes examined carry the
   base, the line of counts says "all" or "none".
