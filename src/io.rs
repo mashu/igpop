@@ -94,6 +94,29 @@ pub fn parse_fasta(text: &str) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+/// The records of a FASTA text as written: the name of each (the header
+/// up to the first blank) and its lines, header included.
+pub fn fasta_records(text: &str) -> Vec<(&str, &str)> {
+    let starts: Vec<usize> = text
+        .match_indices('>')
+        .map(|(at, _)| at)
+        .filter(|at| *at == 0 || text.as_bytes()[at - 1] == b'\n')
+        .collect();
+    starts
+        .iter()
+        .enumerate()
+        .map(|(n, start)| {
+            let record = &text[*start..starts.get(n + 1).copied().unwrap_or(text.len())];
+            (record[1..].split_whitespace().next().unwrap_or(""), record)
+        })
+        .collect()
+}
+
+/// The names of a list: one per line; blank lines and `#` lines are skipped.
+pub fn names(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'))
+}
+
 struct FaiEntry {
     length: u64,
     offset: u64,

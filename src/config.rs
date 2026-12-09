@@ -1,7 +1,9 @@
 //! What a run is asked to do: its inputs as text, its limits, and which
 //! data it may read.
 
+use crate::io;
 use anyhow::{bail, Result};
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 /// The limits a verdict depends on.
@@ -94,6 +96,12 @@ pub struct Config {
     pub flank: u64,
     pub min_identity: f64,
     pub paralog_check: bool,
+    /// Write `score_points.tsv`: every change the score was calibrated on.
+    pub score_points: bool,
+    /// Allele names, one per line, that go into the final table whatever
+    /// their verdict, and names that stay out of it whatever their verdict.
+    pub include: Option<Text>,
+    pub exclude: Option<Text>,
     /// Output prefix, used in the report to name the other files.
     pub prefix: String,
 }
@@ -128,6 +136,9 @@ impl Config {
             flank: 100,
             min_identity: 0.9,
             paralog_check: true,
+            score_points: false,
+            include: None,
+            exclude: None,
             prefix: "igpop".to_string(),
         }
     }
@@ -136,6 +147,61 @@ impl Config {
         if self.limits.confirm >= self.limits.supported {
             bail!("the confirm score must be below the supported score");
         }
-        Ok(())
+        self.by_hand().map(|_| ())
+    }
+
+    /// What the user decided by name about the final table: `true` for an
+    /// allele of `include`, `false` for one of `exclude`.
+    pub(crate) fn by_hand(&self) -> Result<HashMap<&str, bool>> {
+        let mut decided = HashMap::new();
+        if self.include.is_none() && self.exclude.is_none() {
+            return Ok(decided);
+        }
+        let known: HashSet<&str> = io::fasta_records(&self.alleles.content).into_iter().map(|(name, _)| name).collect();
+        for (list, included) in [(&self.include, true), (&self.exclude, false)] {
+            let Some(list) = list else { continue };
+            for name in io::names(&list.content) {
+                if !known.contains(name) {
+                    bail!("{}: no allele named '{name}' in {}", list.name, self.alleles.name);
+                }
+                if decided.insert(name, included) == Some(!included) {
+                    bail!("'{name}' is listed both to be included and to be left out");
+                }
+            }
+        }
+        Ok(decided)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(name: &str, content: &str) -> Text {
+        Text {
+            name: name.to_string(),
+            content: content.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_final_table_is_decided_by_name() {
+        let mut config = Config::new(text("a.fasta", ">A*01 first\nACGT\n>A*02\nAC\nGT\n"));
+        assert!(config.by_hand().unwrap().is_empty());
+        config.include = Some(text("keep.txt", "# kept by hand\nA*02\n\n"));
+        config.exclude = Some(text("drop.txt", "A*01\n"));
+        let decided = config.by_hand().unwrap();
+        assert_eq!((decided["A*02"], decided["A*01"]), (true, false));
+        assert_eq!(io::fasta_records(&config.alleles.content)[1], ("A*02", ">A*02\nAC\nGT\n"));
+    }
+
+    #[test]
+    fn a_name_must_be_an_allele_and_decided_once() {
+        let mut config = Config::new(text("a.fasta", ">A*01\nACGT\n"));
+        config.include = Some(text("keep.txt", "A*03\n"));
+        assert!(config.check().unwrap_err().to_string().contains("no allele named 'A*03'"));
+        config.include = Some(text("keep.txt", "A*01\n"));
+        config.exclude = Some(text("drop.txt", "A*01\n"));
+        assert!(config.check().unwrap_err().to_string().contains("both"));
     }
 }

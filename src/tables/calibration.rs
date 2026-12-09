@@ -17,19 +17,14 @@ pub fn levels_table(model: &ScoreModel) -> Result<String> {
     )?;
     let Some(calibration) = &model.calibration else { return Ok(out) };
     let levels = calibration.levels();
-    let (na, nt) = (calibration.counts.arbitrary, calibration.counts.trusted);
-    let fraction = |x: u64, n: u64| {
-        if n == 0 {
-            ".".to_string()
-        } else {
-            format!("{:.5}", x as f64 / n as f64)
-        }
-    };
+    let (na, nt) = (calibration.counts.arbitrary as f64, calibration.counts.trusted as f64);
+    let fraction = |x: f64, n: f64| if n == 0.0 { ".".to_string() } else { format!("{:.5}", x / n) };
     for (i, (arbitrary, trusted)) in levels.iter().enumerate() {
-        let ratio = if na == 0 || nt == 0 || *arbitrary == 0 {
+        let trusted = *trusted as f64;
+        let ratio = if na == 0.0 || nt == 0.0 || *arbitrary < 0.5 {
             ".".to_string()
         } else {
-            format!("{:.3}", (*trusted as f64 / nt as f64) / (*arbitrary as f64 / na as f64))
+            format!("{:.3}", (trusted / nt) / (arbitrary / na))
         };
         let (from, to) = match i {
             0 => (calibration.never, calibration.never),
@@ -40,11 +35,38 @@ pub fn levels_table(model: &ScoreModel) -> Result<String> {
         };
         writeln!(
             out,
-            "{}\t{arbitrary}\t{}\t{trusted}\t{}\t{ratio}\t{from:.3}\t{to:.3}\t{}",
+            "{}\t{arbitrary:.0}\t{}\t{trusted}\t{}\t{ratio}\t{from:.3}\t{to:.3}\t{}",
             score::LABELS[i],
             fraction(*arbitrary, na),
-            fraction(*trusted, nt),
+            fraction(trusted, nt),
             model.source.as_str()
+        )?;
+    }
+    Ok(out)
+}
+
+/// `score_points.tsv`: every single-base change the calibration of this
+/// run was made from, one row each. Written on request: the fit can be
+/// repeated from it, and examined.
+pub fn points_table(model: &ScoreModel) -> Result<String> {
+    let mut out = String::new();
+    writeln!(out, "group\tgene\tcontig\tgenome_pos\treference_base\tbase\tkind\tweight\tsupport")?;
+    let mix = model.calibration.as_ref().map(|c| c.mix);
+    for point in &model.points {
+        let (contig, (pos, reference, alt)) = &point.lookup;
+        let weight = match (point.trusted, mix) {
+            (false, Some(mix)) => mix.weight(point.change.transition),
+            _ => 1.0,
+        };
+        writeln!(
+            out,
+            "{}\t{}\t{contig}\t{pos}\t{}\t{}\t{}\t{weight:.6}\t{}",
+            if point.trusted { "trusted" } else { "arbitrary" },
+            point.gene,
+            String::from_utf8_lossy(reference),
+            String::from_utf8_lossy(alt),
+            if point.change.transition { "transition" } else { "transversion" },
+            num(point.change.support),
         )?;
     }
     Ok(out)

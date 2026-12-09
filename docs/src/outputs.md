@@ -15,7 +15,9 @@ applicable or not available"; `-` in `evidence` means "no record".
 | `site_quality.tsv` | difference and dataset | what the dataset says about the site |
 | `datasets.tsv` | group of people of the run | size, whether it was used and why not |
 | `alleles.tsv`, `final.tsv` | allele | verdict, reason, haplotype check |
+| `final.fasta` | allele | the sequences of the final table |
 | `score_model.tsv`, `score_levels.tsv` | — | the score curve of the run |
+| `score_points.tsv` | — | with `--score-points`: every point the curve was fitted to |
 | `haplotype_calibration.tsv` | number of chromosomes | what a found haplotype is worth |
 | `alignments.tsv`, `alignments.txt` | allele | where it was placed |
 
@@ -175,9 +177,11 @@ build; their number is the factor of the Bonferroni correction.
 
 ## `<prefix>.alleles.tsv` and `<prefix>.final.tsv`
 
-One row per allele. `alleles.tsv` holds every allele; `final.tsv` holds
-the rows with verdict `supported` (by frequency or by haplotype) or
-`matches_reference`, same columns.
+One row per allele. `alleles.tsv` holds every allele. `final.tsv` is the
+final table: the rows with verdict `supported` (by frequency or by
+haplotype) or `matches_reference`, same columns, plus the alleles named
+with `--include` and without those named with `--exclude`.
+`final.fasta` holds the sequences of the same alleles, as they were given.
 
 | Column | Meaning |
 |---|---|
@@ -231,10 +235,11 @@ with `--calibration`.
 |---|---|
 | `never` | Score of a change no dataset has seen. |
 | `b0`, `b1`, `b2` | log(score) = b0 + b1 x + b2 x² for a change that was seen, x = log10(support). `b2` is 0 when a straight line fits as well. |
-| `cov` | Covariance of the three coefficients (six numbers: the upper triangle), from which `score_low` and `score_high` are computed. |
-| `arbitrary`, `arbitrary_seen` | Number of possible single-base changes in the loci, and how many of them some dataset has seen. |
-| `trusted`, `trusted_seen` | The same for the variants of yardstick alleles. |
-| `tail` | 49 rows: a support, and the share of all possible changes supported at least that well (column `chance` is read from these). |
+| `cov` | Covariance of the three coefficients (six numbers: the upper triangle), from which `score_low` and `score_high` are computed. It treats the variants of one gene as related (cluster-robust, by gene). |
+| `arbitrary`, `arbitrary_seen` | Number of possible single-base changes in the loci, and how many of them some dataset has seen, as weighted (not a whole number). |
+| `trusted`, `trusted_seen` | The same for the variants of yardstick alleles, unweighted. |
+| `transitions_trusted`, `transitions_arbitrary` | Share of transitions among the yardstick variants and among the possible changes. A possible transition has the weight first/second, a transversion (1 − first)/(1 − second). |
+| `tail` | 49 rows: a support, and the weighted share of all possible changes supported at least that well (column `chance` is read from these). |
 | `real` | One row per real variant that was seen: its support. The points the curve was drawn through. |
 
 ## `<prefix>.score_levels.tsv`
@@ -245,11 +250,25 @@ curve. The levels do not enter the score.
 | Column | Meaning |
 |---|---|
 | `support` | Level of support: the range of the lower frequency bound. |
-| `arbitrary_changes`, `arbitrary_fraction` | How many of all possible single-base changes in the loci fall in this level, and their share. |
+| `arbitrary_changes`, `arbitrary_fraction` | How many of all possible single-base changes in the loci fall in this level, weighted to the mix of transitions and transversions of the real variants, and their share. |
 | `trusted_variants`, `trusted_fraction` | The same for the variants of trusted alleles. |
 | `ratio_of_fractions` | The raw ratio of the two shares in this level. |
 | `score_from`, `score_to` | The score at the lower and at the upper edge of the level. |
 | `score_source` | `run`: the curve was fitted to this run. `built-in`: the counts are those of this run, the curve is the built-in one. `file`: curve from `--calibration`. See [Automatic calibration](calibration.md). |
+
+## `<prefix>.score_points.tsv`
+
+Written with `--score-points`: one row per point of the calibration, for
+checking or redrawing the curve.
+
+| Column | Meaning |
+|---|---|
+| `group` | `trusted`: a distinct single-base variant of a yardstick allele. `arbitrary`: a possible single-base change. |
+| `gene` | The gene interval it lies in. Points of one gene are treated as related when the uncertainty of the curve is computed. |
+| `contig`, `genome_pos`, `reference_base`, `base` | The change. |
+| `kind` | `transition` or `transversion`. |
+| `weight` | Its weight in the fit: 1 for a trusted variant. |
+| `support` | Its support; 0 if no dataset has seen it. |
 
 ## `<prefix>.haplotype_calibration.tsv`
 

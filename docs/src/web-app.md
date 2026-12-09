@@ -340,8 +340,8 @@ A yes/no verdict needs a cut, and no cut is given by the data. The field
 0.1 from 0 to 100; the slider under it covers 0 to 20. The analysis runs
 with 2. Under the slider the app says what the chosen limit means:
 
-- the support at which the score reaches it (0.29% for 2 in the IGHV
-  example, 1.7% for 10),
+- the support at which the score reaches it (0.42% for 2 in the IGHV
+  example, 2.7% for 10),
 - the share of all possible single-base changes that score this high,
   which is how often an arbitrary change would pass,
 - how many alleles are supported, and how many more or fewer than at 2,

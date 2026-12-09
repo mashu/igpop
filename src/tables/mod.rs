@@ -22,7 +22,7 @@ mod variants;
 
 pub use alignments::{alignments_legend, alignments_table, alignments_text, PlacedRow};
 pub use alleles::alleles_table;
-pub use calibration::{haplotype_table, levels_table};
+pub use calibration::{haplotype_table, levels_table, points_table};
 pub use populations::{datasets_table, populations_table, quality_table, DatasetRow, PopulationRow, QualityRow, Site};
 pub use positions::positions_table;
 pub use variants::{variants_table, VariantRow};

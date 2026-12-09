@@ -53,19 +53,20 @@ Small sets (D and J genes, or a handful of alleles) cannot calibrate
 themselves. They are scored with a curve computed once from 566 human IGHV
 alleles (147 named trusted, 45 confirmed as haplotypes) on GRCh38 with
 the seven datasets of that build: 213 real variants against 38,316 possible
-changes. A change never seen scores 0.005; for a change that was seen,
-log(score) = 4.88 + 1.00 x − 0.26 x² with x = log10(support). The two
-groups, counted per level of support:
+changes, weighted so that transitions are as frequent among them as among
+the real variants (66%). A change never seen scores 0.006; for a change
+that was seen, log(score) = 4.58 + 1.12 x − 0.21 x² with
+x = log10(support). The two groups, counted per level of support:
 
-| Support | Arbitrary changes | Variants of yardstick alleles | Score across the level |
+| Support | Arbitrary changes (weighted) | Variants of yardstick alleles | Score across the level |
 |---|---:|---:|---:|
-| none | 18,172 | 0 | 0.005 |
-| below 0.001% | 6,066 | 0 | 0.005 |
-| 0.001 to 0.01% | 7,551 | 0 | 0.005 to 0.04 |
-| 0.01 to 0.1% | 4,152 | 7 | 0.04 to 0.64 |
-| 0.1 to 1% | 1,658 | 14 | 0.64 to 6.3 |
-| 1 to 10% | 347 | 45 | 6.3 to 37 |
-| 10% and more | 370 | 147 | 37 to 132 |
+| none | 14,844 | 0 | 0.006 |
+| below 0.001% | 6,628 | 0 | 0.006 |
+| 0.001 to 0.01% | 8,391 | 0 | 0.006 to 0.04 |
+| 0.01 to 0.1% | 5,174 | 7 | 0.04 to 0.49 |
+| 0.1 to 1% | 2,262 | 14 | 0.49 to 4.4 |
+| 1 to 10% | 491 | 45 | 4.4 to 26 |
+| 10% and more | 526 | 147 | 26 to 98 |
 
 It is appropriate for human IGH with the default datasets. For another
 locus, or other datasets, the report warns; the better route is a run of
@@ -103,5 +104,5 @@ igpop variants --alleles my.fasta --supported-score 10 --confirm-score 0.3 -o st
 ```
 
 Section 5 of the report says at which support the score crosses each limit
-(0.29% and 0.021% for the defaults in the IGHV example), so you can see
+(0.42% and 0.024% for the defaults in the IGHV example), so you can see
 what a limit means in terms of frequency.

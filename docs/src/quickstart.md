@@ -16,7 +16,7 @@ When it finishes, the last lines on screen look like this:
 
 ```
 566 alleles: 498 ok, 68 ambiguous_locus, 0 low_identity, 0 no_coordinates
-verdicts: 439 supported, 52 inconclusive, 22 needs_confirmation, 6 not_assessed, 47 matches_reference
+verdicts: 424 supported, 69 inconclusive, 20 needs_confirmation, 6 not_assessed, 47 matches_reference
 read my_run.report.md first
 ```
 
@@ -26,7 +26,7 @@ read my_run.report.md first
    which need a second look and why, and whether the run itself is healthy.
    It is plain text (Markdown); any text editor shows it, and GitHub, VS Code
    or RStudio render the tables.
-2. **`my_run.final.tsv`**: the alleles that passed.
+2. **`my_run.final.tsv`** and **`my_run.final.fasta`**: the alleles that passed, and their sequences.
    **`my_run.alleles.tsv`**: all alleles, as a table for Excel or R. The
    first columns are `verdict`, `filters` (why it did not pass), `reason`,
    `notes` and `hap_status` (was the whole combination of variants found

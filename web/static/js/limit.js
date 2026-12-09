@@ -139,7 +139,7 @@ export function renderLimit() {
       ? fact('100%', 'of arbitrary base changes would pass', ['With this limit, every single-base change that is possible in these genes would count as supported.'])
       : Number.isFinite(at)
         ? fact(pct(model.chance(at)), 'of arbitrary base changes would pass', [
-          `Take every single-base change that is possible in the genes of this run: ${counts.arbitrary.toLocaleString('en')} of them, three at each position. ${pct(model.chance(at))} of them score ${state.limit} or more.`,
+          `Take every single-base change that is possible in the genes of this run: ${counts.arbitrary.toLocaleString('en')} of them, three at each position. ${pct(model.chance(at))} of them score ${state.limit} or more, with transitions and transversions counted in the proportion of real variants.`,
           'This is how often a random error in one base would pass by its score alone. It is the price of the limit: a lower limit lets more real differences through, and more errors with them.',
           'It counts single differences. An allele with several differences passes only if each of them does.'])
         : null,

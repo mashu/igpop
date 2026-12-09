@@ -28,14 +28,14 @@ same.** These five alleles each have exactly one uncommon variant
 
 | Allele | The uncommon variant | Seen in 1000 Genomes | Seen in gnomAD | Score |
 |---|---|---|---|---|
-| IGHV5-51\*01_S3648 | no rsID | 0 of 5,008 | 0 of 152,378 | 0.005 |
-| IGHV1-18\*01_S2706 | rs368426916 | 0 of 5,008 | 1 of 150,172 | 0.005 |
-| IGHV1-18\*03 | rs373407210 | 2 of 4,936 | 39 of 150,064 | 0.48 |
-| IGHV1-18\*01_S1946 | rs370240779 | 5 of 4,938 | 264 of 149,388 | 3.8 |
-| IGHV3-13\*01_S2991 | rs535166996 | 24 of 4,918 | 83 of 149,588 | 7.2 |
+| IGHV5-51\*01_S3648 | no rsID | 0 of 5,008 | 0 of 152,378 | 0.006 |
+| IGHV1-18\*01_S2706 | rs368426916 | 0 of 5,008 | 1 of 150,172 | 0.006 |
+| IGHV1-18\*03 | rs373407210 | 2 of 4,936 | 39 of 150,064 | 0.40 |
+| IGHV1-18\*01_S1946 | rs370240779 | 5 of 4,938 | 264 of 149,388 | 4.7 |
+| IGHV3-13\*01_S2991 | rs535166996 | 24 of 4,918 | 83 of 149,588 | 4.9 |
 
 By count they are identical: one uncommon variant each. By score they span
-a more than 1,000-fold range, from "looks like an error" to "fairly well
+an 800-fold range, from "looks like an error" to "fairly well
 supported, just short of the formal 1% test". The count and the score agree in direction (alleles
 with more uncommon variants have lower scores), which is why both are
 reported; the score adds *how* uncommon.
@@ -58,7 +58,14 @@ patients test positive than healthy people. The score is that ratio.
    of these changes are not real.
 3. **See what real variants look like.** It does the same for the variants
    carried by trusted alleles. This is the "patient" group.
-4. **Compare the two groups at every support.** The score of a support is
+4. **Make the comparison fair.** One possible change in three is a
+   transition (A with G, C with T), but two real variants in three are,
+   and a transition is more often found in people whether or not it
+   belongs to an allele. igpop therefore counts each possible transition
+   more and each transversion less, so that the two kinds are as frequent
+   among the possible changes as among the real variants
+   ([below](#why-the-possible-changes-are-weighted)).
+5. **Compare the two groups at every support.** The score of a support is
    how much more densely the real variants lie there than the arbitrary
    changes. igpop estimates this as a smooth curve, not in steps:
 
@@ -73,27 +80,28 @@ patients test positive than healthy people. The score is that ratio.
      log(score) = b0 + b1 x + b2 x².
 
 For the KI IGHV set (213 real variants, 38,316 possible changes, of which
-18,172 were never seen) the curve is
-log(score) = 4.88 + 1.00 x − 0.26 x², and a change never seen scores 0.005.
+39% were never seen once weighted) the curve is
+log(score) = 4.58 + 1.12 x − 0.21 x², and a change never seen scores 0.006.
 Some points on it:
 
 | Support (lowest compatible frequency) | Score | 95% interval | Arbitrary changes supported at least as well |
 |---|---:|---:|---:|
-| never seen | 0.005 | up to 0.08 | 100% |
-| 0.01% | 0.04 | 0.01 to 0.11 | 17% |
-| 0.03% | 0.16 | 0.08 to 0.31 | 13% |
-| 0.1% | 0.64 | 0.42 to 0.99 | 6.2% |
-| 0.3% | 2.0 | 1.5 to 2.8 | 3.0% |
-| 1% | 6.3 | 4.8 to 8.5 | 1.9% |
-| 3% | 16 | 12 to 21 | 1.4% |
-| 10% | 37 | 30 to 46 | 1.0% |
-| 30% | 73 | 61 to 87 | 0.4% |
+| never seen | 0.006 | up to 0.10 | 100% |
+| 0.01% | 0.04 | 0.01 to 0.12 | 22% |
+| 0.03% | 0.13 | 0.06 to 0.31 | 18% |
+| 0.1% | 0.49 | 0.27 to 0.89 | 8.6% |
+| 0.3% | 1.5 | 0.9 to 2.5 | 4.3% |
+| 1% | 4.4 | 2.7 to 7.1 | 2.7% |
+| 3% | 11 | 6.9 to 17 | 2.0% |
+| 10% | 26 | 18 to 37 | 1.4% |
+| 30% | 51 | 37 to 70 | 0.7% |
 
 Read the line for 3% as: a variant shown to reach 3% in some population is
-16 times more typical of real variants than of arbitrary changes, and only
-1.4% of all possible changes are supported that well. The score reaches 2,
-the default limit for `supported`, at a support of 0.29%; it reaches 10 at
-1.7% and falls to 0.1 at 0.021%.
+11 times more typical of real variants than of arbitrary changes, and only
+2.0% of all possible changes (as weighted) are supported that well. The
+score reaches 2, the default limit for `supported`, at a support of 0.42%
+(95% interval 0.24% to 0.71%); it reaches 10 at 2.7% and falls to 0.1 at
+0.024%.
 
 The curve itself is written to `<prefix>.score_model.tsv`; the two groups
 counted in seven levels of support, for reading, to
@@ -105,8 +113,53 @@ Earlier versions sorted support into seven fixed levels (steps of ten) and
 gave every variant of a level the same score. That is easy to read, but a
 level lumps together variants that differ ten-fold in support: with levels,
 a variant at 0.9% scored 2 and one at 1.1% scored 22, although the data
-hardly distinguish them. On the curve they score 5.8 and 6.9. The levels
+hardly distinguish them. On the curve they score 4.0 and 4.8. The levels
 are still shown, as a ruler; they no longer decide anything.
+
+### Why the possible changes are weighted
+
+A base can change in three ways: one transition (A with G, C with T) and
+two transversions. So one possible change in three is a transition. Real
+variants are different: in the IGHV example 66% are transitions, because
+transitions arise more often by mutation. For the same reason a transition
+is more often found in population data, whether or not it belongs to an
+allele: 4.8% of the possible transitions reach the support that earns a
+score of 2, against 1.5% of the transversions.
+
+Compared with the possible changes as they stand, part of every score
+would only say "this is a transition". That is no evidence for an allele,
+and an error that happens to be a transition would pass too easily. igpop
+therefore gives every possible transition the weight
+(share of transitions among real variants) / (share among possible
+changes), 1.98 in the example, and every transversion the corresponding
+weight, 0.51. The weighted possible changes then have the mix of the real
+variants. This is direct standardisation, as used to compare death rates
+of populations with different age structures.
+
+It assumes that errors are as rich in transitions as real variation. If
+they are less so, the scores are somewhat too low, which is the safe side.
+In the example the weighting raised the support needed for a score of 2
+from 0.29% to 0.42% and moved 15 candidates from `supported` to
+`inconclusive`. The shares are written to `score_model.tsv`
+(`transitions_trusted`, `transitions_arbitrary`), and `--score-points`
+writes every point with its weight.
+
+### Does the curve fit?
+
+Checked on the IGHV example; the paper shows the figures.
+
+- **Shape.** A straight line, the curved form and two more flexible forms
+  were compared. The curved form predicts genes that were left out of the
+  fit best; where there are data the forms nearly coincide.
+- **On genes it has not seen.** Each gene was left out in turn and scored
+  by the curve of the others. Grouped by that score, the ratio of real
+  variants to possible changes found in the left-out genes equals the
+  score over its whole range (0.1 to 60). A score of 10 means a ratio of
+  10.
+- **Separation.** For the left-out scores the area under the ROC curve is
+  0.986: a real variant outscores an arbitrary change in 99 pairs of 100.
+  At the limit of 2, 93% of real variants and 3.8% of possible changes
+  pass.
 
 ## What makes this work across datasets
 
@@ -140,11 +193,14 @@ are still shown, as a ruler; they no longer decide anything.
   was never seen. For the never-seen score half a count is added to both
   groups, so that an empty group gives neither zero nor infinity.
 - **How well the score is known.** `score_low` and `score_high` are a 95%
-  interval from the uncertainty of the fitted curve. It is narrow where
-  many real variants lie and wide where few do (below about 0.05%).
+  interval from the uncertainty of the fitted curve. Variants of one gene
+  are not independent observations, so the uncertainty is computed with
+  genes, not variants, as the unit (cluster-robust standard errors). It is
+  narrow where many real variants lie and wide where few do (below about
+  0.05%).
 - **How often chance does as well.** `chance` is the share of all possible
-  single-base changes in the genes of the run whose support is at least
-  that of the variant.
+  single-base changes in the genes of the run, weighted as above, whose
+  support is at least that of the variant.
 - **Per allele.** `min_score` is the lowest score among the bases the
   allele is judged by: its variants, and the reference bases it has where
   another allele of its gene differs. An allele is only as well supported
@@ -197,12 +253,12 @@ are still shown, as a ruler; they no longer decide anything.
   across a slope, not a step, and the table shows the number so that you
   can read it that way. What a limit costs, in the IGHV example:
 
-  | Limit for `supported` | Reached at a support of | IGHV alleles supported (of 519) | Artificial substitutions supported (of 2,995) |
+  | Limit for `supported` | Reached at a support of | IGHV alleles supported (of 519) | Artificial substitutions supported (of 3,000) |
   |---:|---:|---:|---:|
-  | 2 (default) | 0.29% | 439 | 2.9% |
-  | 3 | 0.44% | 423 | 2.2% |
-  | 5 | 0.77% | 412 | 1.6% |
-  | 10 | 1.7% | 389 | 1.3% |
+  | 2 (default) | 0.42% | 424 | 2.2% |
+  | 3 | 0.65% | 413 | 1.7% |
+  | 5 | 1.2% | 393 | 1.3% |
+  | 10 | 2.7% | 388 | 1.3% |
 
   The web app has a control for the limit that shows these consequences
   while you move it.

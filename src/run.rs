@@ -208,12 +208,7 @@ impl<'a> Session<'a> {
         let (build, ev, windows, placed, haplotypes) = (&main.build, &main.ev, &main.windows, &main.placed, &checks[0]);
 
         // Step 3: calibration and assessment.
-        let trusted_names: Option<HashSet<&str>> = config.trusted.as_ref().map(|text| {
-            text.lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                .collect()
-        });
+        let trusted_names: Option<HashSet<&str>> = config.trusted.as_ref().map(|text| io::names(text).collect());
         let is_trusted = |p: &Placed| match &trusted_names {
             Some(names) => names.contains(p.allele.as_str()),
             None => !p.allele.contains(&config.candidate_marker),
@@ -375,10 +370,27 @@ impl<'a> Session<'a> {
         let population_rows: Vec<tables::PopulationRow> = sites.iter().flat_map(tables::PopulationRow::of).collect();
         let quality_rows: Vec<tables::QualityRow> = sites.iter().flat_map(tables::QualityRow::of).collect();
         let dataset_rows: Vec<tables::DatasetRow> = loaded.iter().flat_map(|l| tables::DatasetRow::of(&l.build, &l.ev)).collect();
+        // The final table: the alleles that pass, and whatever the user
+        // decided by name.
+        let by_hand = config.by_hand()?;
+        let in_final = |r: &AlleleResult| by_hand.get(r.placed.allele.as_str()).copied().unwrap_or(r.verdict.passes());
+        let final_names: HashSet<&str> = results.iter().filter(|r| in_final(r)).map(|r| r.placed.allele.as_str()).collect();
+        let final_fasta: String = io::fasta_records(&config.alleles.content)
+            .into_iter()
+            .filter(|(name, _)| final_names.contains(name))
+            .map(|(_, record)| {
+                if record.ends_with('\n') {
+                    record.to_string()
+                } else {
+                    format!("{record}\n")
+                }
+            })
+            .collect();
         let alleles_table = tables::alleles_table();
         let mut files = vec![
             ("report.md", report::render(&summary_input)),
-            ("final.tsv", alleles_table.render(results.iter().filter(|r| r.verdict.passes()))),
+            ("final.tsv", alleles_table.render(results.iter().filter(|r| in_final(r)))),
+            ("final.fasta", final_fasta),
             ("alleles.tsv", alleles_table.render(&results)),
             ("variants.tsv", tables::variants_table().render(&variant_rows)),
             ("positions.tsv", tables::positions_table().render(&position_rows)),
@@ -391,6 +403,9 @@ impl<'a> Session<'a> {
         if let Some(calibration) = &model.calibration {
             files.push(("score_levels.tsv", tables::levels_table(&model)?));
             files.push(("score_model.tsv", calibration.format()));
+        }
+        if config.score_points && !model.points.is_empty() {
+            files.push(("score_points.tsv", tables::points_table(&model)?));
         }
         if haplotypes.coincidence.is_some() {
             files.push((
@@ -420,6 +435,12 @@ impl<'a> Session<'a> {
             .map(|(v, k)| format!("{k} {}", v.as_str()))
             .collect();
         summary.push(format!("verdicts: {}", tally.join(", ")));
+        let moved = |to: bool| results.iter().filter(|r| in_final(r) == to && r.verdict.passes() != to).count();
+        let hand = match (moved(true), moved(false)) {
+            (0, 0) => String::new(),
+            (put_in, left_out) => format!(" ({put_in} put in and {left_out} left out by name)"),
+        };
+        summary.push(format!("final table: {} of {} alleles{hand}", final_names.len(), results.len()));
         Ok(Output {
             files,
             summary,
