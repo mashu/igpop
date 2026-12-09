@@ -8,6 +8,7 @@
 // and the analysis run again with them there.
 
 import { $, el, hint, keepWidth, plural, selectTab } from './dom.js?v=BUILD';
+import { aliasText } from './names.js?v=BUILD';
 import { canRunAgain, runAgain } from './rerun.js?v=BUILD';
 import { emit, state } from './state.js?v=BUILD';
 import { given, parseTSV } from './tsv.js?v=BUILD';
@@ -33,9 +34,21 @@ export function loadPlacement(files) {
     const row = others.get(name);
     if (row) row.linked = { own: lines[at + 1] || '', allele: lines[at + 2] || '', other: lines[at + 3] || '', offsets: [Number(first), Number(second)] };
   });
-  $('tab-placement').hidden = !others.size;
+  // Alleles that fit another gene, and no comparison: the results are
+  // those of an earlier version, which made none.
+  const earlier = !others.size && state.alleles.some((allele) => allele.locus_status === 'ambiguous_locus');
+  $('tab-placement').hidden = !others.size && !earlier;
   if (others.size) renderPlacement();
-  else $('view-placement').replaceChildren();
+  else if (earlier) {
+    const fits = state.alleles.filter((allele) => allele.locus_status === 'ambiguous_locus').length;
+    $('view-placement').replaceChildren(el('div', { class: 'panel earlier' },
+      el('p', {}, el('b', { text: `${plural(fits, 'allele')} fit${fits === 1 ? 's' : ''} another gene at least as well as ${fits === 1 ? 'its' : 'their'} own. ` }),
+        'These results were made by an earlier version of igpop, which did not yet compare such alleles on both genes.'),
+      canRunAgain()
+        ? el('p', {}, 'Run the analysis again to see the two genes side by side and to place alleles on the other gene. The population data are kept in this browser, so it takes far less time than the first run. ',
+          el('button', { type: 'button', class: 'primary', id: 'earlier-run', text: 'Run again', onclick: () => runAgain() }))
+        : el('p', { class: 'muted', text: 'They were opened from files, so the page cannot run them again: analyse the FASTA file again, here or on the command line.' })));
+  } else $('view-placement').replaceChildren();
 }
 
 /** Is the gene of this allele in question, and with which gene? */
@@ -193,7 +206,7 @@ function pairSection(pair) {
     const target = moves.get(row.allele_name);
     const name = el('button', { type: 'button', class: 'pair-name', 'aria-expanded': String(unfolded.has(row.allele_name)), title: 'Show the allele under the references of both genes', text: row.allele_name });
     const move = el('button', { type: 'button', class: `ghost move${target ? ' chosen' : ''}`, 'aria-pressed': String(Boolean(target)), disabled: canRunAgain() ? null : '',
-      title: canRunAgain() ? '' : 'These results cannot be run again here: the page does not have what the run was asked.', text: target ? `${row.other_gene} ✓` : row.other_gene });
+      title: canRunAgain() ? '' : 'These results cannot be run again here: the page does not have their sequences.', text: target ? `${row.other_gene} ✓` : row.other_gene });
     move.addEventListener('click', () => {
       if (moves.has(row.allele_name)) moves.delete(row.allele_name); else moves.set(row.allele_name, row.other_gene);
       renderPlacement();
@@ -255,7 +268,7 @@ export function renderPlacement() {
         onclick: () => { for (const row of better) moves.set(row.allele_name, row.other_gene); renderPlacement(); } }),
       el('button', { type: 'button', class: 'link', disabled: moves.size ? null : '', text: 'Unmark all', onclick: () => { moves.clear(); renderPlacement(); } }),
       el('button', { type: 'button', class: 'primary', id: 'place-run', disabled: can && moves.size ? null : '', text: moves.size ? `Run again with ${plural(moves.size, 'allele')} placed there` : 'Run again',
-        onclick: () => runAgain({ aliases: [state.job.aliases || '', aliasLines()].join('\n') }) })),
+        onclick: () => runAgain({ aliases: [state.job ? state.job.aliases || '' : aliasText(), aliasLines()].join('\n') }) })),
     can ? null : el('p', { class: 'muted', text: 'These results were opened from files, so the page cannot run them again. On the command line, --remap places every allele on the gene it fits better.' }));
   $('view-placement').replaceChildren(
     el('p', { class: 'lead', text: `${plural(open.length, 'allele')} fit${open.length === 1 ? 's' : ''} another gene at least as well as the gene ${open.length === 1 ? 'it is' : 'they are'} placed on${better.length ? `, ${better.length} of them better` : ''}. Each table sets two such genes side by side, with every allele of both: which gene an allele looks like where the two differ, and what would change on the other gene.` }),

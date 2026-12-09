@@ -220,6 +220,41 @@ function visibleAlleles() {
   });
 }
 
+/** Everything that narrows the alleles on display, each with the way
+ *  to take it away again. */
+function activeFilters() {
+  const active = [];
+  const field = (id, words) => {
+    const value = $(id).value.trim();
+    if (value) active.push({ label: words(value), clear: () => { $(id).value = ''; } });
+  };
+  if (state.verdict) active.push({ label: `Verdict: ${VERDICTS[state.verdict].label.toLowerCase()}`, clear: () => { state.verdict = ''; renderTiles(); } });
+  if (state.doubt.size) active.push({ label: `Unsupported differences: ${[...state.doubt].sort().map((g) => DOUBT_GROUPS[g]).join(', ')}`, clear: () => state.doubt.clear() });
+  field('f-search', (value) => `Search: ${value}`);
+  field('f-gene', (value) => `Gene: ${value}`);
+  field('f-kind', (value) => (value === 'candidate' ? 'Candidates only' : 'Trusted alleles only'));
+  field('f-hap', (value) => `Haplotype: ${HAPLOTYPES[value].label.toLowerCase()}`);
+  field('f-place', (value) => `Placement: ${PLACEMENTS[value].label.toLowerCase()}`);
+  field('f-incl', (value) => (value === 'in' ? 'In the final table' : 'Left out of the final table'));
+  return active;
+}
+
+/** What narrows the alleles on display, said in one line above them:
+ *  each filter can be taken away by itself, or all at once. */
+function activeLine() {
+  const active = activeFilters();
+  if (!active.length) return null;
+  const drop = (filters) => {
+    for (const filter of filters) filter.clear();
+    renderAlleles();
+  };
+  return el('div', { class: 'narrowed', role: 'group', 'aria-label': 'Filters in use' },
+    el('span', { class: 'narrowed-count' }, 'Showing ', el('b', { text: `${shown.length} of ${state.alleles.length}` }), ' alleles:'),
+    active.map((filter) => el('button', { type: 'button', class: 'narrowed-filter', title: 'Remove this filter', 'aria-label': `${filter.label}. Remove this filter.`, onclick: () => drop([filter]) },
+      filter.label, el('span', { 'aria-hidden': 'true', text: ' ×' }))),
+    el('button', { type: 'button', class: 'primary narrowed-all', text: `Show all ${state.alleles.length} alleles`, onclick: () => drop(active) }));
+}
+
 /** The final table above the list: how many alleles are in it, the
  *  buttons that put the alleles shown into it or take them out, and its
  *  downloads. */
@@ -232,6 +267,7 @@ function renderSelection() {
   const files = selectionFiles();
   const file = (name, label, title) => el('button', { type: 'button', class: 'link', title, text: label, onclick: () => download(`${state.prefix}.${name}`, selectionFiles()[name]) });
   $('selection').replaceChildren(
+    activeLine() || '',
     el('p', { class: 'selection-count' },
       el('b', { text: `${included} of ${total}` }), ' alleles in the final table',
       shown.length === total ? null : el('span', { class: 'muted', text: ` · ${shown.length} shown, ${inside} of them included` }),
@@ -281,8 +317,7 @@ export function renderAlleles() {
     return;
   }
   const order = $('f-order').value;
-  const alike = order === 'alike';
-  if (order && !alike) {
+  if (order) {
     // By weakest score: one table of all genes, which share no positions;
     // alleles without a score come last.
     const key = (a) => (given(a.min_score) ? Number(a.min_score) : NaN);
@@ -302,19 +337,20 @@ export function renderAlleles() {
   for (const [gene, alleles] of genes) {
     const all = state.alleles.filter((a) => a.gene === gene && a.locus_status !== 'low_identity');
     const summary = positionsSummary(gene);
-    // Ordered by likeness, the alleles stand in the order of their tree.
-    const drawn = alike && alleles.length > 2 && summary ? tree(distances(gene, alleles)) : null;
+    // The alleles of a gene stand in the order of their tree: the most
+    // alike together.
+    const drawn = alleles.length > 2 && summary ? tree(distances(gene, alleles)) : null;
     const groups = summary ? twoGroups(distances(gene, all)) : null;
     list.append(el('section', { class: 'gene' },
       el('header', {}, el('h3', { text: gene }),
         el('p', { class: 'muted', text: `${summary || plural(all.length, 'allele')}${alleles.length < all.length ? ` · ${alleles.length} of ${all.length} shown` : ''}` }),
+        unplaced(all),
         groups ? el('p', { class: 'two-groups' },
           el('b', { text: 'Two groups of alleles. ' }),
           `${groups.sizes[0]} and ${groups.sizes[1]} alleles that differ from each other at ${groups.apart} or more of these positions, far more than alleles within a group. `,
           hint('What this can mean', el('span', { class: 'help-text' },
             el('span', { text: 'Alleles of one gene usually differ from each other at one or two positions. Two groups that are several positions apart, with nothing in between, are what the alleles of two separate genes look like when both carry the same name: a duplicated gene, or a gene the reference genome has in one copy and many people in two.' }),
-            el('span', { text: 'It can also be two old lineages of one gene. The population data cannot tell these apart; the tab "Genes in question" shows whether one group fits another gene of the list better.' }))),
-          alike ? null : el('button', { type: 'button', class: 'link', text: 'Order the alleles by likeness', onclick: () => { $('f-order').value = 'alike'; renderAlleles(); } })) : null),
+            el('span', { text: 'It can also be two old lineages of one gene. The population data cannot tell these apart; the tab "Genes in question" shows whether one group fits another gene of the list better.' })))) : null),
       alleleTable(gene, drawn ? drawn.order.map((k) => alleles[k]) : alleles, ROW, drawn ? drawn.lines : null)));
   }
 }
@@ -343,6 +379,18 @@ function placementPill(allele) {
   return el('button', { type: 'button', class: 'pill p-unclean', title: `${info.help} Select to compare it on ${allele.gene} and ${other}.`, text: `Fits ${other} too`, onclick: () => showPair(allele.allele_name) });
 }
 
+/** A gene on a piece of the reference genome that belongs to no
+ *  chromosome: its sequence is known, so its alleles are compared with
+ *  it, but the population data do not reach there. Said once, above its
+ *  alleles; null for any other gene. */
+function unplaced(alleles) {
+  const told = alleles.map((allele) => /gene on (\S+), which is not part of a chromosome/.exec(allele.notes || '')).find(Boolean);
+  if (!told) return null;
+  return el('p', { class: 'two-groups' },
+    el('b', { text: 'No population data for this gene. ' }),
+    `The reference genome has it on ${told[1]}, a piece that is not placed on a chromosome. Its sequence there is known, so the alleles are compared with it and their differences are real differences from that sequence. But the population datasets report nothing for such pieces, so no base can be judged: every allele that differs is "not assessed".`);
+}
+
 /** Why an allele is not supported, as short as a row allows: the first
  *  reason, and how many more there are in the opened row. */
 function reasons(allele) {
@@ -363,12 +411,13 @@ const ROW = {
   },
   out: (allele) => !isIncluded(allele),
   status: (allele) => [badge(allele.verdict), scorePill(allele)],
+  // What leads somewhere comes first: where room is short, the end is cut.
   notes: (allele) => el('span', { class: 'chips' },
+    allele.locus_status && allele.locus_status !== 'ok' && PLACEMENTS[allele.locus_status]
+      ? placementPill(allele) : null,
     routeTag(allele),
     reasons(allele),
     hapPill(allele),
-    allele.locus_status && allele.locus_status !== 'ok' && PLACEMENTS[allele.locus_status]
-      ? placementPill(allele) : null,
     given(allele.build) && allele.build !== state.build ? el('span', { class: 'tag', title: `This gene is not on ${state.build}: the allele was judged with the data of ${allele.build}.`, text: allele.build }) : null),
   detail: alleleDetail,
 };

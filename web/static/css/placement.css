@@ -71,3 +71,7 @@
 .under-ruler .under-seq { font-size: 0.8rem; }
 .under-seq b { border-radius: 2px; padding: 0; min-width: 0; height: auto; display: inline; font-size: inherit; }
 .pair-table .like-cell + td:not(.like-cell) { padding-left: 0.9rem; }
+
+/* Results of an earlier version: nothing to compare yet. */
+.earlier { max-width: 46rem; margin-top: 1rem; }
+.earlier .primary { margin-left: 0.4rem; padding: 0.35rem 0.9rem; font-size: 0.9rem; }

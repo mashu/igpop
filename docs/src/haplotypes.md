@@ -33,7 +33,7 @@ in total and per superpopulation (AFR, AMR, EAS, EUR, SAS).
 | `not_found` | Every variant is in the panel, but no chromosome carries them all. | Evidence against this combination among 5,196 chromosomes. With a truly rare allele this is expected. |
 | `incomplete` | Some variants are not sites of the panel (`hap_untested_str`). `hap_carrying` refers to the remaining ones; there is no `hap_exact`. | No answer for the full combination. |
 | `untestable` | None of the variants is a site of the panel. | No answer. |
-| `not_checked` | Allele not placed, or no phased panel for this build. | No answer. |
+| `not_checked` | Allele not placed, or no phased panel for this build. | No answer. Also for a gene on a piece of the reference that is not placed on a chromosome: the panel has no record there, which is not the same as chromosomes without variants. |
 
 For an allele identical to the reference (`matches_reference`),
 `hap_exact` counts chromosomes with no variant inside the allele.

@@ -1,7 +1,7 @@
 //! The haplotype check of every allele, and how often an arbitrary change
 //! would pass it.
 
-use crate::evidence::Evidence;
+use crate::evidence::{self, Evidence};
 use crate::hap;
 use crate::locus::{Placed, Status, Window};
 use crate::stats;
@@ -45,7 +45,9 @@ impl HaplotypeCheck {
         let alleles = placed
             .iter()
             .map(|p| match &p.placement {
-                Some(at) if p.status != Status::LowIdentity => {
+                // The panel is read for whole chromosomes only: elsewhere
+                // it has no record, which is not a chromosome without variants.
+                Some(at) if p.status != Status::LowIdentity && evidence::whole_chromosome(&at.contig) => {
                     let keys: Vec<_> = p.variants.iter().map(|c| &c.key).collect();
                     Some(panel.assess(&at.contig, at.span, &keys))
                 }
@@ -83,7 +85,7 @@ impl HaplotypeCheck {
     /// placement on a second gene, judged against the chance of this run.
     pub fn elsewhere(&self, ev: &Evidence, p: &Placed, limit: f64) -> AlleleHaplotype {
         let assessment = match (&ev.panel, &p.placement) {
-            (Some(panel), Some(at)) if p.status != Status::LowIdentity => {
+            (Some(panel), Some(at)) if p.status != Status::LowIdentity && evidence::whole_chromosome(&at.contig) => {
                 let keys: Vec<_> = p.variants.iter().map(|c| &c.key).collect();
                 Some(panel.assess(&at.contig, at.span, &keys))
             }
