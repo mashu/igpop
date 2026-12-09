@@ -327,6 +327,7 @@ mod tests {
             calibration: None,
             source: ScoreSource::None,
             description: String::new(),
+            points: Vec::new(),
         };
         let limits = Limits {
             common: 0.01,

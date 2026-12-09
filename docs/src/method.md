@@ -268,7 +268,11 @@ through exactly the same data and the same code:
   whole sequence is established in step 9);
 - **all possible changes**: every single-base change at every position of
   the genes of the run, three per position. Most of these do not exist.
-  They stand for what an error would look like.
+  They stand for what a random error would look like. They are weighted
+  so that transitions (A with G, C with T) are as frequent among them as
+  among the real variants: a transition is more often found in people,
+  and without the weights part of every score would only say "this is a
+  transition".
 
 The **score** of a support is how many times more often real variants have
 that support than possible changes do: a likelihood ratio.
@@ -279,9 +283,9 @@ that support than possible changes do: a likelihood ratio.
 | 1 | the data do not point either way |
 | 0.01 | this is what an arbitrary change looks like |
 
-*How it is estimated.* Among changes that were seen, a logistic regression
-on the logarithm of the support gives the odds of "real" against
-"possible" at every support; corrected for the sizes of the two groups,
+*How it is estimated.* Among changes that were seen, a weighted logistic
+regression on the logarithm of the support gives the odds of "real"
+against "possible" at every support; corrected for the sizes of the two groups,
 these odds are the ratio. The curve is not allowed to fall with rising
 support. Changes never seen get one score of their own: the share of real
 variants never seen divided by the share of possible changes never seen.
@@ -296,9 +300,13 @@ variants never seen divided by the share of possible changes never seen.
   the same strata. Whatever inflates the support of real variants
   (overlapping samples, the best of fifty bounds, an artefact of short
   reads) inflates the support of arbitrary changes in the same way.
-- **It errs on the cautious side.** Some of the "possible changes" are real
-  variants nobody has named yet. They make arbitrary changes look better
-  supported than errors really are, which lowers every score.
+- **It is checked.** Scored by a curve fitted without their own gene,
+  real variants and possible changes occur in the ratio the score states,
+  and the area under the ROC curve is 0.99 ([The score](score.md#does-the-curve-fit)).
+- **It is about random errors.** Some of the "possible changes" are real
+  variants nobody has named yet, which lowers every score a little. But a
+  base copied from a related gene, or a chimera of real alleles, is not a
+  random change and can score high ([Limitations](limitations.md)).
 
 *What the score is not.* It is not the probability that a variant is real.
 That would need to know how many of the submitted alleles are wrong, which
@@ -462,7 +470,7 @@ deserves a second look, above all when it has no haplotype support. See
 | Same variant on both sides | Left-alignment and trimming | One event must have one representation, or lookups miss. |
 | Frequency of one group | Exact binomial (Clopper-Pearson) bounds, one-sided 95% | Correct for counts of 0 to 3, where approximations fail. |
 | Several groups | The best group, never a pooled count | Datasets overlap and sample populations unevenly. |
-| Worth of a support | Likelihood ratio from a logistic regression, real variants against all possible changes | Measures how informative the databases are in these genes instead of assuming it. |
+| Worth of a support | Likelihood ratio from a weighted logistic regression, real variants against all possible changes | Measures how informative the databases are in these genes instead of assuming it. |
 | "Common" | Exact binomial test against a frequency below 1%, in each group | The standard statement about a variant, with a known error rate. |
 | Best of many groups | Bonferroni, by the number of groups of the run | Valid however the groups overlap; fixed in advance. |
 | Whole sequence | Exact lookup on phased chromosomes; share of arbitrary one-base variants found as often | Finding a sequence means little unless arbitrary sequences are not found. |

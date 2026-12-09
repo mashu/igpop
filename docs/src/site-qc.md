@@ -77,8 +77,8 @@ A great deal, which is why these criteria are reported and not applied.
 Of the 538 distinct differences of the IGHV example, 391 lie in sequence
 gnomAD marks as a segmental duplication, 162 fail a criterion in 1000
 Genomes, 121 fail a gnomAD filter, and 227 fail one or the other. Of the
-439 supported alleles, 276 have at least one difference at such a site;
-of the 252 supported by frequency alone, 245 do. Many of them are
+424 supported alleles, 262 have at least one difference at such a site;
+of the 237 supported by frequency alone, 231 do. Many of them are
 long-established alleles. Dropping every flagged site
 would discard most of the evidence in exactly the genes igpop is for;
 the flags are a prompt to look at the haplotype check and at the

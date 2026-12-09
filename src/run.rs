@@ -392,6 +392,9 @@ impl<'a> Session<'a> {
             files.push(("score_levels.tsv", tables::levels_table(&model)?));
             files.push(("score_model.tsv", calibration.format()));
         }
+        if config.score_points && !model.points.is_empty() {
+            files.push(("score_points.tsv", tables::points_table(&model)?));
+        }
         if haplotypes.coincidence.is_some() {
             files.push((
                 "haplotype_calibration.tsv",

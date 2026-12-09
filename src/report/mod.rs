@@ -71,7 +71,7 @@ struct View<'a> {
     calibration_source: &'a str,
     /// The two groups behind the scores in use, counted per support
     /// level as (possible changes, real variants).
-    levels: Option<[(u64, u64); score::BINS]>,
+    levels: Option<[(f64, u64); score::BINS]>,
     /// Single-base variants carried only by candidate alleles, per support level.
     candidate_only: [u64; score::BINS],
     /// Alleles supported by frequency only, by haplotype only, by both.

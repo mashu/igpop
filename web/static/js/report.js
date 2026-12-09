@@ -157,7 +157,7 @@ function checks() {
   const model = scoreModel();
   if (model) {
     cards.push(check(model.own ? 'ok' : 'note', 'Where do the scores come from?',
-      model.own ? `From this run: the ${model.counts.trusted} variants of its trusted alleles were compared with all ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the same genes.`
+      model.own ? `From this run: the ${model.counts.trusted} variants of its trusted alleles were compared with all ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the same genes, weighted to the same share of transitions.`
         : 'From the built-in curve of human IGHV genes: this run has too few variants of trusted alleles to make its own. This is intended for small sets.',
       toTab('tab-method', 'The curve and its points')));
   }

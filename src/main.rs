@@ -138,6 +138,11 @@ struct Args {
     /// Skip scoring every allele against every other locus.
     #[arg(long)]
     no_paralog_check: bool,
+    /// Also write `<prefix>.score_points.tsv`: every single-base change the
+    /// score of this run was calibrated on, with its kind, weight and
+    /// support, so that the fit can be repeated and examined.
+    #[arg(long)]
+    score_points: bool,
 }
 
 fn read(path: &Path) -> Result<Text> {
@@ -185,6 +190,7 @@ impl Args {
         config.flank = self.flank;
         config.min_identity = self.min_identity;
         config.paralog_check = !self.no_paralog_check;
+        config.score_points = self.score_points;
         config.prefix = self.out.clone();
         Ok(config)
     }

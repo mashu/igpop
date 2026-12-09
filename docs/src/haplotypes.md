@@ -73,8 +73,8 @@ recomputed in every run and written to `<prefix>.haplotype_calibration.tsv`.
 
 Such an allele gets the verdict `supported`, with `supported_by` =
 `haplotype` (or `frequency+haplotype`), even when its single differences
-are too rare to pass by frequency. Of the 566 IGHV alleles, 71 are
-supported by haplotype only and 91 by both.
+are too rare to pass by frequency. Of the 566 IGHV alleles, 47 are
+supported by haplotype only and 140 by both.
 
 Alleles with two or more differences that pass this test serve a second
 purpose: they join the named trusted alleles as the yardstick of the
@@ -91,7 +91,7 @@ reaction, consists only of real variants.
 So when the panel has every difference of an allele and still no
 chromosome with exactly its sequence (`found_with_extra` or `not_found`),
 an allele that would be supported by frequency is reported as
-`inconclusive`, with the filter `sequence_not_in_panel`. Among 324
+`inconclusive`, with the filter `sequence_not_in_panel`. Among 335
 artificial chimeras of two database alleles of the same gene, 56 could be
 looked up; 22 of them were on no chromosome, and none of those is reported
 as supported.

@@ -9,9 +9,9 @@
   All datasets share this error, so their agreement does not rule it out.
   igpop reports the symptoms ([site quality](site-qc.md)) and cannot
   recover the truth. In the IGHV example, 391 of 538 distinct differences
-  lie in sequence that gnomAD flags as duplicated, and 276 of the 439
+  lie in sequence that gnomAD flags as duplicated, and 262 of the 424
   supported alleles have at least one difference at a site that fails a
-  criterion of 1000 Genomes or a filter of gnomAD (245 of the 252 that
+  criterion of 1000 Genomes or a filter of gnomAD (231 of the 237 that
   are supported by frequency alone). Most of these alleles are real; the
   flags say that the population data alone cannot prove it.
 - **No long reads.** Assemblies from long reads and pangenome graphs
@@ -64,18 +64,23 @@
   family looks like an error to it, and should.
 - **The yardstick comes from the same file.** The trusted alleles
   calibrate the curve and are then judged by it. In the example this
-  circle does no harm: fitting the curve 42 times, each time without the
-  alleles of one gene, and judging that gene with the reduced curve gives
-  the same verdicts (99 of 104 trusted alleles pass either way; for 93 of
-  them every difference is `common`, which does not involve the curve).
-  An allele set that is wrong in a consistent way would still calibrate
-  itself wrong.
-- **All possible changes are treated alike.** The background does not
-  distinguish kinds of base change. Transitions are more frequent in
-  people than transversions, so an arbitrary transition is found more
-  often: of artificial single-base changes of real alleles, 5.3% of the
-  transitions and 1.8% of the transversions come out `supported`. An
-  error that is a transition is somewhat more likely to pass.
+  circle does no harm: when each gene is left out of the fit in turn and
+  scored by the curve of the other genes, the scores mean what they say
+  (the ratio of real variants to possible changes found in the left-out
+  genes equals the score, from 0.1 to 60), and 93% of the real variants
+  still pass the limit of 2. An allele set that is wrong in a consistent
+  way would still calibrate itself wrong.
+- **Random errors only.** The background is every possible single-base
+  change, weighted to the mix of transitions and transversions of real
+  variants. It stands for an error that hits a random base. Of artificial
+  alleles with one random base change, 2.2% come out `supported` (4.2% of
+  the transitions, 1.3% of the transversions; 3.2% if errors are as rich
+  in transitions as real variants). Errors that are not random do better:
+  when one base is copied from the same position of another IGHV gene,
+  27% of the artificial alleles are `supported`, because related genes
+  often differ exactly where their alleles vary; and a chimera of two
+  real alleles has only real bases (87% `supported`). A `supported`
+  verdict does not rule these two out.
 - **The positions judged depend on the alleles given.** An allele is
   judged where the alleles of its gene in the input vary. The same allele
   in a larger set is judged at more positions. In practice this seldom

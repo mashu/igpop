@@ -125,15 +125,13 @@ On the 519 IGHV alleles of the example that differ from the reference:
 
 | Datasets read | Alleles supported |
 |---|---:|
-| all seven | 439 |
-| without gnomAD | 430 |
-| without dbSNP | 439 |
-| without ALFA, GenomeAsia, ToMMo and WBBC | 439 |
-| 1000 Genomes only | 404 |
-| all seven, without the haplotype check | 358 |
+| all seven | 424 |
+| without gnomAD | 415 |
+| without dbSNP | 424 |
+| all seven, without the haplotype check | 343 |
 
-Equal totals hide exchanges: without dbSNP three alleles gain support and
-three lose it; without the four further datasets two gain and two lose.
+Equal totals hide exchanges: without dbSNP four alleles gain support and
+four lose it; without gnomAD three gain and twelve lose.
 The calibration is redone in every line, so a dataset that is removed
 also stops raising the support of arbitrary changes; that is why the
 totals move so little.

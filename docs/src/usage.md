@@ -46,6 +46,7 @@ results/ighv.datasets.tsv            the groups of people consulted, and which w
 | `--candidate-marker` | `_S` | Alleles whose name contains this text are candidates, all others are named trusted. |
 | `--trusted` | none | File of trusted allele names, one per line; replaces the marker rule. |
 | `--calibration` | automatic | Use the `score_model.tsv` of an earlier run. See [Automatic calibration](calibration.md). |
+| `--score-points` | off | Also write `score_points.tsv`: every point the score curve was fitted to, with its weight. |
 | `--common` | `0.01` | Allele frequency a variant must demonstrably reach in some population to be classed `common`. |
 | `--supported-score` | `2` | A variant with at least this score is `supported`. |
 | `--confirm-score` | `0.1` | A variant with at most this score is `needs_confirmation`. |

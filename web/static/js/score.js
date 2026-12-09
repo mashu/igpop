@@ -21,6 +21,10 @@ export function scoreModel() {
   if (!Number.isFinite(never) || beta.some((b) => !Number.isFinite(b)) || c.length !== 6) return null;
   const cov = [[c[0], c[1], c[2]], [c[1], c[3], c[4]], [c[2], c[4], c[5]]];
   const counts = Object.fromEntries(['arbitrary', 'arbitrary_seen', 'trusted', 'trusted_seen'].map((key) => [key, Number(value(key))]));
+  // The share of transitions among the real variants and among all
+  // possible changes: the possible changes are weighted from theirs to
+  // that of the real variants.
+  const mix = { trusted: Number(value('transitions_trusted')), arbitrary: Number(value('transitions_arbitrary')) };
   const curve = (support) => {
     const x = Math.log10(Math.min(1, Math.max(1e-6, support)));
     const basis = [1, x, x * x];
@@ -60,7 +64,7 @@ export function scoreModel() {
     return 10 ** high;
   };
   state.model = {
-    never, beta, counts, score, interval, real, own, levels, chance, supportAt,
+    never, beta, counts, mix, score, interval, real, own, levels, chance, supportAt,
     tail,
     seenShare: counts.arbitrary_seen / counts.arbitrary,
     alleles: accepted.size,
@@ -153,7 +157,7 @@ export function comparisonChart(v) {
   histogram(REAL, `Real variants (${model.real.length.toLocaleString('en')})`, realShares.map((n) => n / reals), realNever / reals, 'real', 'the real variants');
   const allShares = model.tail.slice(0, 48).map((t, k) => t.share - (model.tail[k + 1] ? model.tail[k + 1].share : 0));
   while (allShares.length < 48) allShares.push(0);
-  histogram(ALL, `All possible changes (${model.counts.arbitrary.toLocaleString('en')})`, allShares, 1 - model.seenShare, 'arbitrary', 'all possible changes');
+  histogram(ALL, `All possible changes (${model.counts.arbitrary.toLocaleString('en')}, weighted by kind)`, allShares, 1 - model.seenShare, 'arbitrary', 'all possible changes');
 
   // The axis they share.
   for (let decade = -5; decade <= 0; decade += 1) {
@@ -172,6 +176,14 @@ export function comparisonChart(v) {
 }
 
 /** What the marks of the comparison mean. */
+/** Why and how the possible changes are weighted, in words; nothing
+ *  where the two groups have the same mix of kinds. */
+export function mixWords(model) {
+  const { trusted, arbitrary } = model.mix;
+  if (!(trusted > 0) || !(arbitrary > 0) || Math.abs(trusted - arbitrary) < 0.005) return '';
+  return ` One thing is set right first. ${pct(arbitrary)} of all possible changes are transitions (A with G, C with T), but ${pct(trusted)} of the real variants are, and a transition is more often a variant that people carry. The possible changes are therefore weighted so that transitions are as frequent among them as among the real variants: an error then gets no less credit than a real variant for being a transition.`;
+}
+
 function comparisonLegend(v) {
   return el('p', { class: 'legend compare-key' },
     el('span', { class: 'key' }, el('i', { class: 'swatch line-score' }), ' score'),
@@ -196,7 +208,7 @@ export function comparison(v) {
         : 'That is what an arbitrary change looks like: the difference needs confirmation from other data.';
   const help = el('span', { class: 'help-text' },
     el('span', { text: model.own
-      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like. The line is the score: how much more typical a support is of real variants than of possible changes. It is fitted to all of them at once, so it has no steps.`
+      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like. The line is the score: how much more typical a support is of real variants than of possible changes. It is fitted to all of them at once, so it has no steps.${mixWords(model)}`
       : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
     el('span', { text: 'The three plots share the axis of support. The upper one is the score; the two below show how the real variants and all possible changes spread over support, each as a share of its own group.' }),
     el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));

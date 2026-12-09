@@ -284,16 +284,26 @@ pub(super) fn write_report(r: &View) -> String {
                  trusted alleles than of arbitrary single-base changes. Above 1 the data speak for a real variant, below 1 against. \
                  It is a smooth curve of support, so two variants with nearly the same support get nearly the same score.\n"
             );
+            let _ = writeln!(
+                o,
+                "The arbitrary changes stand for what an error would give. {:.0}% of them are transitions (A with G, C with T), \
+                 against {:.0}% of the trusted variants, and a transition is more often a variant that people carry. \
+                 The arbitrary changes are therefore weighted to the share of the trusted variants, so that an error gets \
+                 no less credit than a real variant for being a transition. The 95% interval of a score is computed from \
+                 whole genes, because the variants of one gene are not independent.\n",
+                100.0 * cal.mix.arbitrary,
+                100.0 * cal.mix.trusted
+            );
             let c = cal.counts;
             let _ = writeln!(
                 o,
-                "The curve was placed with {} trusted variants ({} of them seen in some dataset) and {} possible single-base changes ({} seen). \
+                "The curve was placed with {} trusted variants ({} of them seen in some dataset) and {} possible single-base changes ({:.1}% seen, as weighted). \
                  A change that no dataset has seen scores {:.3}. For a change that was seen, with x = log10(support): \
                  log(score) = {:.3} {} {:.3} x {} {:.3} x^2.\n",
                 c.trusted,
                 c.trusted_seen,
                 c.arbitrary,
-                c.arbitrary_seen,
+                100.0 * c.arbitrary_seen / c.arbitrary as f64,
                 cal.never,
                 cal.beta[0],
                 if cal.beta[1] < 0.0 { "-" } else { "+" },
@@ -341,9 +351,9 @@ pub(super) fn write_report(r: &View) -> String {
                     o,
                     "The two groups counted per level of support (a ruler for reading; the levels do not enter the score):\n"
                 );
-                let _ = writeln!(o, "| support | arbitrary changes | trusted variants |\n|---|---:|---:|");
+                let _ = writeln!(o, "| support | arbitrary changes (weighted) | trusted variants |\n|---|---:|---:|");
                 for (label, (arbitrary, trusted)) in score::LABELS.iter().zip(levels) {
-                    let _ = writeln!(o, "| {label} | {arbitrary} | {trusted} |");
+                    let _ = writeln!(o, "| {label} | {arbitrary:.0} | {trusted} |");
                 }
             }
             let _ = writeln!(

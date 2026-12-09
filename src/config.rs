@@ -94,6 +94,8 @@ pub struct Config {
     pub flank: u64,
     pub min_identity: f64,
     pub paralog_check: bool,
+    /// Write `score_points.tsv`: every change the score was calibrated on.
+    pub score_points: bool,
     /// Output prefix, used in the report to name the other files.
     pub prefix: String,
 }
@@ -128,6 +130,7 @@ impl Config {
             flank: 100,
             min_identity: 0.9,
             paralog_check: true,
+            score_points: false,
             prefix: "igpop".to_string(),
         }
     }
