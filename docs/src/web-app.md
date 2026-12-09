@@ -256,9 +256,10 @@ chromosomes) or the main reason it is not, with "+1" when there are more.
   in which the base is most firmly established; that population is marked
   with ▸. The frequency is not held against a limit itself: the verdict
   follows the score, and the line under the two numbers says which
-  frequency reaches the limit of the score in this analysis. A frequency
-  is printed as 100% only if every chromosome carries the base; a value
-  just below is written out, as 99.998%.
+  frequency reaches the limit of the score in this analysis. No number is
+  ever rounded to 100% or 0%: a value just below 100% is written out, as
+  99.998%, and where all or none of the chromosomes examined carry the
+  base, the line of counts says "all" or "none".
   For a reference base it also names the alleles that differ there.
 - **Pointing at an rsID** above the table shows the variant as a whole:
   which alleles of the gene carry it, the datasets that have seen it, and

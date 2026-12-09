@@ -11,7 +11,7 @@ import { given, parseBlock, parseTSV } from './tsv.js?v=BUILD';
 import { populations, supportFrom } from './populations.js?v=BUILD';
 import { branches } from './tree.js?v=BUILD';
 import { barWidth, supportFoot } from './variants.js?v=BUILD';
-import { VERDICTS, badge, chips, percent } from './words.js?v=BUILD';
+import { VERDICTS, badge, chips, shareText } from './words.js?v=BUILD';
 
 const COMPLEMENT = { A: 'T', C: 'G', G: 'C', T: 'A' };
 
@@ -71,7 +71,7 @@ function carriers(cell, more = null) {
     el('span', { class: `tip-name ${cls}`, text: name }),
     el('span', { class: 'tip-track' }, el('i', { style: `width:${barWidth(ac / an)}` })),
     el('span', { class: 'tip-count', text: `${estimated ? '~' : ''}${ac.toLocaleString('en')} of ${an.toLocaleString('en')}` }),
-    el('span', { class: 'tip-share', text: percent(ac / an) }));
+    el('span', { class: 'tip-share', text: shareText(ac, an, estimated) }));
   // The population that gives the base its support is marked: the whole
   // dataset if it is one population, otherwise a line of its own.
   const support = supportFrom(cell);
@@ -104,7 +104,7 @@ function byGroup(cell) {
       el('span', { class: 'tip-name', text: row.name }),
       el('span', { class: 'tip-track' }, row.ac > 0 ? el('i', { class: `a-${row.ancestry}`, style: `width:${barWidth(row.ac / row.an)}` }) : null),
       el('span', { class: 'tip-count', text: `${row.ac.toLocaleString('en')} of ${row.an.toLocaleString('en')}` }),
-      el('span', { class: 'tip-share', text: percent(row.ac / row.an) }),
+      el('span', { class: 'tip-share', text: shareText(row.ac, row.an) }),
     ])));
 }
 

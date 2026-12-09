@@ -6,7 +6,7 @@ import { ancestryLegend, failures, frequencies, populations, stratumWords, suppo
 import { comparison, scoreModel } from './score.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
 import { given, number } from './tsv.js?v=BUILD';
-import { SITE_QC, badge, chips, pct, percent, scoreText } from './words.js?v=BUILD';
+import { SITE_QC, badge, chips, pct, percent, scoreText, shareText } from './words.js?v=BUILD';
 
 /** The key to the frequency lines, shown with each table of differences. */
 function frequencyLegend() {
@@ -128,7 +128,7 @@ function evidencePanel(v) {
     el('th', { scope: 'row', text: r.name }),
     el('td', {}, el('span', { class: `bar-fill a-${r.ancestry}`, style: `--share:${(100 * share(r)) / top}%` })),
     el('td', { class: 'num', text: Number.isFinite(r.ac) && r.an ? `${r.estimated ? 'about ' : ''}${r.ac.toLocaleString('en')} of ${r.an.toLocaleString('en')}` : '' }),
-    el('td', { class: 'num', text: percent(share(r)) }));
+    el('td', { class: 'num', text: Number.isFinite(r.ac) && r.an ? shareText(r.ac, r.an, r.estimated) : percent(share(r)) }));
   const kind = { SNV: 'single-base change', INS: 'insertion', DEL: 'deletion' }[v.type] || v.type;
   return el('div', { class: 'evidence' },
     el('div', { class: 'evidence-part' },
@@ -221,7 +221,7 @@ function peoplePopup(v) {
         el('span', { class: `tip-name${r === mine ? ' tip-best' : ''}`, text: r.name }),
         el('span', { class: 'tip-track' }, el('i', { class: `a-${r.ancestry}`, style: `width:${barWidth(share(r))}` })),
         el('span', { class: 'tip-count', text: Number.isFinite(r.ac) && r.an ? `${r.estimated ? '~' : ''}${r.ac.toLocaleString('en')} of ${r.an.toLocaleString('en')}` : '' }),
-        el('span', { class: 'tip-share', text: percent(share(r)) }),
+        el('span', { class: 'tip-share', text: Number.isFinite(r.ac) && r.an ? shareText(r.ac, r.an, r.estimated) : percent(share(r)) }),
       ])),
       seen.length > top.length ? el('span', { class: 'tip-none', text: `and ${plural(seen.length - top.length, 'more population')}` }) : null);
   });

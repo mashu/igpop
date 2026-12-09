@@ -94,6 +94,17 @@ export function chips(filters) {
 
 // Frequencies are always percentages: one decimal from 1% up, two
 // significant digits below (0.70%, 0.0074%).
+/** The share of the chromosomes examined that carry a base, beside its
+ *  counts. All and none are said in words: 100% and 0% would read as
+ *  statements about everybody, which the counts of a sample are not.
+ *  Counts worked out from a frequency get a percentage, marked as
+ *  approximate at either end. */
+export function shareText(ac, an, estimated = false) {
+  if (!(an > 0) || !Number.isFinite(ac)) return '';
+  if (estimated) return `${ac >= an || !(ac > 0) ? '~' : ''}${percent(ac / an)}`;
+  return ac >= an ? 'all' : ac > 0 ? percent(ac / an) : 'none';
+}
+
 export function percent(af) {
   if (!(af > 0)) return '0%';
   if (af >= 1) return '100%';
