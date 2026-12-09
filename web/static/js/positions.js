@@ -172,9 +172,11 @@ export function gridLegend() {
  *    notes(allele)   what follows the bases
  *    detail(allele)  the content of the opened row
  *    opened          the names of the rows that are open, kept up to date
- *  `lines` are the lines of a tree whose leaves are the rows, from the
- *  first down (see tree.js): it is then drawn before the names. */
-export function alleleTable(geneName, alleles, parts, lines = null) {
+ *  `drawn` is a tree whose leaves are the rows, from the first down:
+ *  its lines and its joins, with the alleles of a join by name (see
+ *  tree.js). It is then drawn before the names. */
+export function alleleTable(geneName, alleles, parts, drawn = null) {
+  const lines = drawn ? drawn.lines : null;
   const gene = geneName ? state.genes.get(geneName) : null;
   const sites = gene ? gene.order : [];
   // The alignment says what an allele has where it has no judged base:
@@ -232,6 +234,26 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
         el('span', {}, el('b', { text: `${from} to ${inGene(base, gene.strand)}` }), ` in ${plural(names.length, 'allele')} of the gene: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''} `, badge(cell.verdict)),
         carriers(cell, byGroup(cell)),
       ]),
+    ];
+  };
+
+  // A join of the tree: how far the alleles of its two branches are from
+  // each other, counted in variable positions of the gene.
+  const describeJoin = (join) => {
+    const list = (names) => `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
+    const positions = (n) => `${n === 1 ? '1 position' : `${n} positions`}`;
+    const of = `of the ${sites.length} at which the alleles of ${geneName} vary`;
+    const pair = join.left.length === 1 && join.right.length === 1;
+    const far = join.least === join.most
+      ? positions(join.most)
+      : `${Number(join.mean.toFixed(1))} positions on average (between ${join.least} and ${join.most})`;
+    return [
+      el('b', { text: pair ? `${join.left[0]} and ${join.right[0]}` : `Two branches: ${plural(join.left.length, 'allele')} and ${plural(join.right.length, 'allele')}` }),
+      pair ? null : el('span', { class: 'muted', text: `${list(join.left)}; ${list(join.right)}` }),
+      el('span', {}, pair
+        ? (join.most ? ['differ at ', el('b', { text: positions(join.most) }), ` ${of}.`] : `have the same base at all ${sites.length} positions at which the alleles of ${geneName} vary.`)
+        : ['An allele of one differs from an allele of the other at ', el('b', { text: far }), ` ${of}.`]),
+      el('span', { class: 'muted', text: 'Branches that join further to the left are further apart.' }),
     ];
   };
 
@@ -294,9 +316,14 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
   // Where the explanation stands: a base of an allele, or the heading
   // of a position (HEAD), which explains the position as a whole.
   const HEAD = -2;
-  const at = { row: -1, col: -1 };
+  // A join of the tree (JOIN) is explained where the pointer found it.
+  const JOIN = -3;
+  const at = { row: -1, col: -1, box: null };
   const heading = (col) => table.tHead.rows[0].cells[col + (lines ? 2 : 1)];
   const anchor = () => (at.row === HEAD ? heading(at.col) : rows[at.row].cells[at.col]);
+  const unmark = () => {
+    for (const marked of table.querySelectorAll('.over, .on, .in-join')) marked.classList.remove('over', 'on', 'in-join');
+  };
   // Scrolling moves the base away from under the pointer, and the
   // explanation goes. Not so for a base reached with the keyboard, which
   // scrolls it into view itself: there the explanation follows its base.
@@ -305,10 +332,10 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     if (byKey) place(); else leave();
   }
   const leave = () => {
-    Object.assign(at, { row: -1, col: -1 });
+    Object.assign(at, { row: -1, col: -1, box: null });
     tip.hidden = true;
     window.removeEventListener('scroll', scrolled, true);
-    for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
+    unmark();
   };
   // Leaving the table closes the explanation; the button is there for a
   // screen that is touched, where nothing is ever left.
@@ -317,6 +344,15 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
   // and goes when the base leaves the part of the table on display.
   const place = () => {
     if (at.row === -1) return;
+    if (at.row === JOIN) {
+      // Beside the names, level with the pointer: the tree and the names
+      // it marks stay in view.
+      const names = rows[0].line.querySelector('.pos-label').getBoundingClientRect();
+      tip.style.left = '8px';
+      tip.style.left = `${Math.max(8, Math.min(names.right + 8, window.innerWidth - tip.offsetWidth - 8))}px`;
+      tip.style.top = `${Math.max(8, Math.min(at.box.top - tip.offsetHeight / 2, window.innerHeight - tip.offsetHeight - 8))}px`;
+      return;
+    }
     const box = anchor().getBoundingClientRect();
     const view = frame.getBoundingClientRect();
     if (box.right <= view.left || box.left >= view.right || box.bottom <= 0 || box.top >= window.innerHeight) { leave(); return; }
@@ -330,7 +366,7 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     if ((row < 0 && row !== HEAD) || col < 0 || row >= rows.length || col >= sites.length) return;
     if (row === at.row && col === at.col) return;
     Object.assign(at, { row, col });
-    for (const marked of table.querySelectorAll('.over')) marked.classList.remove('over');
+    unmark();
     const target = anchor();
     target.classList.add('over');
     heading(col).classList.add('over');
@@ -345,6 +381,21 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     }
     place();
   };
+  // The join under the pointer: its lines stand out, the alleles of its
+  // two branches are marked, and the explanation opens beside the pointer.
+  const pointJoin = (k, event) => {
+    if (at.row === JOIN && at.col === k) return;
+    unmark();
+    Object.assign(at, { row: JOIN, col: k, box: { top: event.clientY } });
+    for (const line of table.querySelectorAll(`.pos-tree line[data-join="${k}"]:not(.hit)`)) line.classList.add('on');
+    const members = new Set([...drawn.joins[k].left, ...drawn.joins[k].right]);
+    rows.forEach((row, i) => { if (members.has(alleles[i].allele_name)) row.line.classList.add('in-join'); });
+    tip.replaceChildren(close, ...describeJoin(drawn.joins[k]).filter(Boolean));
+    tip.hidden = false;
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+    byKey = false;
+    place();
+  };
   // A page that scrolls under a resting pointer reports a move too: only
   // a pointer that really moved takes over from the keyboard.
   const pointer = { x: -1, y: -1 };
@@ -354,7 +405,9 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     if (rested && byKey) return;
     const target = event.target.closest('td[data-row]');
     const head = event.target.closest('th[data-site]');
-    if (target) point(Number(target.dataset.row), Number(target.dataset.col), false);
+    const branch = drawn ? event.target.closest('line[data-join]') : null;
+    if (branch) pointJoin(Number(branch.dataset.join), event);
+    else if (target) point(Number(target.dataset.row), Number(target.dataset.col), false);
     else if (head) point(HEAD, Number(head.dataset.site), false);
     else leave();
   });
@@ -372,6 +425,7 @@ export function alleleTable(geneName, alleles, parts, lines = null) {
     if (event.target !== frame || !sites.length) return undefined;
     if (event.key === 'Escape') return leave();
     if (event.key === 'Enter' && at.row >= 0) { const row = at.row; leave(); return toggle(row); }
+    if (at.row === JOIN) leave();
     const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[event.key];
     if (!step) return undefined;
     event.preventDefault();

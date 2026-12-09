@@ -169,3 +169,8 @@ td.pos-cell.over { outline: 2px solid var(--ink); outline-offset: 1px; }
    the lines of neighbouring rows meet. */
 .pos-tree > svg { position: absolute; left: 0; top: -1px; width: 100%; height: calc(100% + 2px); overflow: visible; }
 .pos-tree line { stroke: var(--muted); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linecap: square; shape-rendering: crispEdges; }
+/* A line of the tree is found by a pointer on a wider, unseen copy; the
+   join it belongs to then stands out, with the alleles below it. */
+.pos-tree line.hit { stroke: transparent; stroke-width: 11; pointer-events: stroke; cursor: help; }
+.pos-tree line.on { stroke: var(--ink); stroke-width: 2.5; }
+tr.pos-row.in-join .pos-name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }

@@ -351,7 +351,7 @@ export function renderAlleles() {
           hint('What this can mean', el('span', { class: 'help-text' },
             el('span', { text: 'Alleles of one gene usually differ from each other at one or two positions. Two groups that are several positions apart, with nothing in between, are what the alleles of two separate genes look like when both carry the same name: a duplicated gene, or a gene the reference genome has in one copy and many people in two.' }),
             el('span', { text: 'It can also be two old lineages of one gene. The population data cannot tell these apart; the tab "Genes in question" shows whether one group fits another gene of the list better.' })))) : null),
-      alleleTable(gene, drawn ? drawn.order.map((k) => alleles[k]) : alleles, ROW, drawn ? drawn.lines : null)));
+      alleleTable(gene, drawn ? drawn.order.map((k) => alleles[k]) : alleles, ROW, drawn ? { lines: drawn.lines, joins: drawn.joins.map((join) => ({ ...join, left: join.left.map((k) => alleles[k].allele_name), right: join.right.map((k) => alleles[k].allele_name) })) } : null)));
   }
 }
 

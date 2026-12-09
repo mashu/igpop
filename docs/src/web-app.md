@@ -518,6 +518,12 @@ the number of the gene's variable positions at which two alleles have
 different bases; groups are joined by the average of these numbers. The
 blocks of two groups then stand under each other in the table.
 
+The tree has no scale; pointing at a branch gives the distance instead.
+The join under the pointer stands out, the alleles below it are
+underlined, and a box says at how many variable positions the alleles of
+its two branches differ: one number for two alleles, the average with the
+smallest and the largest number for two groups.
+
 ## Trying it without a file
 
 "Try the example" on the first page loads 566 human IGHV alleles of the

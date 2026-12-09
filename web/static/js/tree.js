@@ -51,9 +51,12 @@ const mean = (matrix) => (a, b) => a.reduce((sum, i) => sum + b.reduce((s, j) =>
 const nearest = (matrix) => (a, b) => Math.min(...a.flatMap((i) => b.map((j) => matrix[i][j])));
 
 /** The tree of `n` alleles from their distances: the order of its leaves
- *  from top to bottom, and its lines, with every leaf one row tall
- *  (leaf `k` of the order has its middle at y = k + 0.5) and x from 0 at
- *  the root to 1 at the leaves. A line is [x1, y1, x2, y2]. */
+ *  from top to bottom, its lines, and its joins. Every leaf is one row
+ *  tall (leaf `k` of the order has its middle at y = k + 0.5), and x runs
+ *  from 0 at the root to 1 at the leaves. A line is [x1, y1, x2, y2, k],
+ *  where `k` is the join it belongs to. A join is { left, right, mean,
+ *  least, most }: the leaves of its two groups, and how many positions
+ *  an allele of one is from an allele of the other. */
 export function tree(matrix) {
   const n = matrix.length;
   const joins = join(matrix, mean(matrix));
@@ -72,11 +75,21 @@ export function tree(matrix) {
     const { left, right, height } = joins[id - n];
     const [a, b] = [place(left), place(right)];
     const x = 1 - height / top;
-    lines.push([a.x, a.y, x, a.y], [b.x, b.y, x, b.y], [x, a.y, x, b.y]);
+    const k = id - n;
+    lines.push([a.x, a.y, x, a.y, k], [b.x, b.y, x, b.y, k], [x, a.y, x, b.y, k]);
     return { x, y: (a.y + b.y) / 2 };
   };
   if (joins.length) place(n + joins.length - 1);
-  return { order, lines };
+  const leaves = (id) => (id < n ? [id] : [...leaves(joins[id - n].left), ...leaves(joins[id - n].right)]);
+  return {
+    order,
+    lines,
+    joins: joins.map(({ left, right, height }) => {
+      const [first, second] = [leaves(left), leaves(right)];
+      const apart = first.flatMap((i) => second.map((j) => matrix[i][j]));
+      return { left: first, right: second, mean: height, least: Math.min(...apart), most: Math.max(...apart) };
+    }),
+  };
 }
 
 /** The part of a tree that crosses one row, as a picture that fills its
@@ -84,26 +97,31 @@ export function tree(matrix) {
  *  what passes from the row above `from` to the row at `from`. */
 export function branches(lines, from, between = false) {
   const drawn = [];
-  for (const [x1, y1, x2, y2] of lines) {
+  for (const [x1, y1, x2, y2, k] of lines) {
     if (x1 !== x2) {
       // A level line belongs to the row it lies in; one between two
       // rows, to the lower.
-      if (!between && y1 >= from && y1 < from + 1) drawn.push([x1, y1 - from, x2, y1 - from]);
+      if (!between && y1 >= from && y1 < from + 1) drawn.push([x1, y1 - from, x2, y1 - from, k]);
       continue;
     }
     const [low, high] = [Math.min(y1, y2), Math.max(y1, y2)];
     if (between) {
-      if (low < from && high > from) drawn.push([x1, 0, x1, 1]);
-    } else if (high > from && low < from + 1) drawn.push([x1, Math.max(low, from) - from, x1, Math.min(high, from + 1) - from]);
+      if (low < from && high > from) drawn.push([x1, 0, x1, 1, k]);
+    } else if (high > from && low < from + 1) drawn.push([x1, Math.max(low, from) - from, x1, Math.min(high, from + 1) - from, k]);
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 1 1');
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
-  for (const [x1, y1, x2, y2] of drawn) {
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    for (const [name, value] of [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2]]) line.setAttribute(name, value);
-    svg.append(line);
+  // Every line twice: as it is seen, and wider and unseen, for a pointer
+  // to find it. Both name their join.
+  for (const hit of [false, true]) {
+    for (const [x1, y1, x2, y2, k] of drawn) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      for (const [name, value] of [['x1', x1], ['y1', y1], ['x2', x2], ['y2', y2], ['data-join', k]]) line.setAttribute(name, value);
+      if (hit) line.setAttribute('class', 'hit');
+      svg.append(line);
+    }
   }
   return el('td', { class: 'pos-tree' }, svg);
 }
