@@ -165,7 +165,7 @@ export function comparisonChart(v) {
   if (!model) return null;
   const support = v ? number(v.support) : NaN;
   const W = 700;
-  const [slot0, slot1, x0, x1] = [52, 104, 122, 688];
+  const [slot0, slot1, x0, x1] = [68, 120, 138, 688];
   const SCORE = { top: 40, bottom: 170 };
   // The fit: a row of points for each group, and the axis of the fitted
   // share between them.
@@ -269,8 +269,8 @@ export function comparisonChart(v) {
     mark.append(svg('circle', { cx: x, cy: pOf(slice.share), r: 3.4, class: 'seen-dot' }));
     picture.append(mark);
   }
-  picture.append(text(slot0 - 5, (ROW1.top + ROW1.bottom) / 2 + 3, 'tick', 'real', 'end'));
-  picture.append(text(slot0 - 5, (ROW0.top + ROW0.bottom) / 2 + 3, 'tick', 'possible', 'end'));
+  picture.append(text(slot0 - 5, (ROW1.top + ROW1.bottom) / 2 + 3, 'tick', 'real (1)', 'end'));
+  picture.append(text(slot0 - 5, (ROW0.top + ROW0.bottom) / 2 + 3, 'tick', 'possible (0)', 'end'));
 
   // The axis they share.
   for (let decade = -5; decade <= 0; decade += 1) {
@@ -320,7 +320,7 @@ export function comparisonHelp(model, brief = false) {
     brief ? null : el('span', { text: model.own
       ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like.${mixWords(model)}`
       : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
-    el('span', { text: `The lower plot is the fit itself. Every real variant is a point in the upper row (a 1 for the fit) and every possible change a point in the lower row (a 0), each at its support; up and down the points are only spread out so that they hide each other less. Point at a real variant for its name. A logistic regression is fitted to all these points at once. Its curve runs from the lower row to the upper row: at each support it gives the share of points that are real variants. There are about ${each} possible changes for every real variant, so the share is shown as it would be if the two groups were equally large; counted as they are, it would stay near 0% everywhere. At 50% a support is as typical of one group as of the other.` }),
+    el('span', { text: `The lower plot is the fit itself. Every real variant is a point in the upper row (a 1 for the fit) and every possible change a point in the lower row (a 0), each at its support. The two rows stand for 100% and 0%; they are drawn just outside those lines, and the points are spread out up and down, only so that they do not hide the curve and each other. Point at a real variant for its name. A logistic regression is fitted to all these points at once. Its curve runs from the lower row to the upper row: at each support it gives the share of points that are real variants. There are about ${each} possible changes for every real variant, so the share is shown as it would be if the two groups were equally large; counted as they are, it would stay near 0% everywhere. At 50% a support is as typical of one group as of the other.` }),
     el('span', { text: `The curve cannot pass through single points: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. Each circle is counted directly in a slice of the axis, half a step of ten wide: the share of the real variants found there, against the share of the possible changes found there. Its bar is the 95% range. Where the circles lie on the curve, the curve fits.${weighted}` }),
     el('span', { text: `The upper plot is the same curve written as odds: the score is the share divided by the rest. 50% is a score of 1, 91% a score of 10 and 9% a score of 0.1. A change that no dataset has seen is not part of the curve: its score is counted directly, from how many of each group were never seen.` }),
     brief ? null : el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
