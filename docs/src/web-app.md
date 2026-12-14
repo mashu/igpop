@@ -363,10 +363,14 @@ on it in the alignment) shows:
   equally large; counted as they are, it would stay near 0% everywhere.
   The curve cannot pass through single points, since a point is either
   the one or the other. What it has to pass through are the open
-  circles: each is counted directly in a slice of the axis, half a step
-  of ten wide, as the share of the real variants found there against the
-  share of the possible changes found there, with a bar for its 95%
-  range. Where the circles lie on the curve, the curve fits. The score
+  circles. A share can only be counted over a group of points, so the
+  axis is cut into fixed slices of equal width, half a step of ten each,
+  and each slice gets one circle: the share of the real variants found
+  there against the share of the possible changes found there. The bar
+  across a circle shows its slice, the bar up and down its 95% range,
+  and the circle sits at the average support of the points in the slice.
+  Where the circles lie on the curve, the curve fits. Each plot names
+  its axes and has its legend above it. The score
   is this share written as odds: 50% is a score of 1, 91% a score of 10
   and 9% a score of 0.1. The difference is
   marked on both curves. Because the curve has no steps, a difference

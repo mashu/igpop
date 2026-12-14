@@ -166,10 +166,10 @@ export function comparisonChart(v) {
   const support = v ? number(v.support) : NaN;
   const W = 700;
   const [slot0, slot1, x0, x1] = [52, 104, 122, 688];
-  const SCORE = { top: 40, bottom: 170 };
-  // The fit: a row of points for each group, and the axis of the fitted
-  // share between them.
-  const FIT = { top: 212, bottom: 398 };
+  // Each plot has its title and its legend above it and its axis of
+  // support below it.
+  const SCORE = { top: 48, bottom: 178 };
+  const FIT = { top: 282, bottom: 468 };
   // The axis of the share runs from 0% to 100% with room beyond both
   // ends: the points lie on those two lines, spread out around them.
   const AXIS = { top: FIT.top + 24, bottom: FIT.bottom - 28 };
@@ -191,16 +191,49 @@ export function comparisonChart(v) {
   const picture = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'compare', role: 'img',
     'aria-label': `Two plots over the same axis of support. Above, the score as a smooth curve. Below, the fit it comes from: ${count(model.real.length)} real variants and ${count(model.counts.arbitrary)} possible changes as points, and a curve that runs from the possible changes at 0% to the real variants at 100%: the fitted share of real variants when both groups count the same.${v ? ` This difference has a support of ${support > 0 ? percent(support) : 'zero (never seen)'} and a score of ${scoreText(Number(v.score))}.` : ''}` });
   const text = (x, y, cls, words, anchor = 'middle') => svg('text', { x, y, class: cls, 'text-anchor': anchor }, words);
-  const frame = (plot, title) => {
+  // What the marks of a plot mean, drawn as the plot draws them: each
+  // key is [a function that draws the mark at (x, y) into a group, its
+  // name]. A row of keys stands above the plot, under its title.
+  const keys = {
+    curve: (g, x, y) => g.append(svg('line', { x1: x, x2: x + 16, y1: y, y2: y, class: 'curve' })),
+    band: (g, x, y) => g.append(svg('rect', { x, y: y - 5, width: 16, height: 10, class: 'band' })),
+    limits: (g, x, y) => g.append(svg('line', { x1: x, x2: x + 16, y1: y - 3, y2: y - 3, class: 'limit high' }), svg('line', { x1: x, x2: x + 16, y1: y + 3, y2: y + 3, class: 'limit low' })),
+    onePercent: (g, x, y) => g.append(svg('line', { x1: x + 8, x2: x + 8, y1: y - 6, y2: y + 6, class: 'one-percent' })),
+    this: (g, x, y) => g.append(svg('line', { x1: x + 8, x2: x + 8, y1: y - 6, y2: y + 6, class: 'this' }), svg('circle', { cx: x + 8, cy: y, r: 3, class: 'this-dot' })),
+    real: (g, x, y) => g.append(...[[3, 2], [8, -2], [13, 1]].map(([dx, dy]) => svg('circle', { cx: x + dx, cy: y + dy, r: 2.3, class: 'real-dot' }))),
+    possible: (g, x, y) => g.append(...[[2, 2], [6, -2], [10, 1], [14, -1]].map(([dx, dy]) => svg('circle', { cx: x + dx, cy: y + dy, r: 1.5, class: 'possible-key' }))),
+    counted: (g, x, y) => g.append(svg('line', { x1: x, x2: x + 16, y1: y, y2: y, class: 'seen-range' }), svg('line', { x1: x + 8, x2: x + 8, y1: y - 6, y2: y + 6, class: 'seen-range' }), svg('circle', { cx: x + 8, cy: y, r: 3, class: 'seen-dot' })),
+  };
+  const legend = (y, row) => {
+    let x = slot0;
+    for (const [key, name] of row) {
+      const group = svg('g', {});
+      keys[key](group, x, y - 3.5);
+      group.append(text(x + 21, y, 'key-name', name, 'start'));
+      picture.append(group);
+      // About 5 units for a letter of this size.
+      x += 21 + name.length * 5 + 14;
+    }
+  };
+  // A plot: its ground, its title, its legend (rows of keys), the name
+  // of its upright axis, and below it the axis of support.
+  const frame = (plot, title, upright, rows) => {
     picture.append(svg('rect', { x: slot0, y: plot.top, width: slot1 - slot0, height: plot.bottom - plot.top, class: 'panel' }));
     picture.append(svg('rect', { x: x0, y: plot.top, width: x1 - x0, height: plot.bottom - plot.top, class: 'panel' }));
-    picture.append(text(slot0, plot.top - 8, 'plot-title', title, 'start'));
+    picture.append(text(slot0, plot.top - 12 - 15 * rows.length, 'plot-title', title, 'start'));
+    rows.forEach((row, i) => legend(plot.top - 9 - 15 * (rows.length - 1 - i), row));
+    const centre = (plot.top + plot.bottom) / 2;
+    picture.append(svg('text', { x: 11, y: centre, class: 'axis-name', 'text-anchor': 'middle', transform: `rotate(-90 11 ${centre})` }, upright));
     for (let decade = -6; decade <= 0; decade += 1) {
       picture.append(svg('line', { x1: xOf(10 ** decade), x2: xOf(10 ** decade), y1: plot.top, y2: plot.bottom, class: 'grid' }));
+      if (decade > -6) picture.append(text(xOf(10 ** decade), plot.bottom + 14, 'tick', `${Number((100 * 10 ** decade).toPrecision(1))}%`, decade === 0 ? 'end' : 'middle'));
     }
+    picture.append(text(middle, plot.bottom + 14, 'tick', 'never seen'));
+    picture.append(text((x0 + x1) / 2, plot.bottom + 29, 'axis-name', 'Support: the lowest plausible frequency in the best population (log scale)'));
     // The frequency a variant must demonstrably reach to be called common.
     picture.append(svg('line', { x1: xOf(0.01), x2: xOf(0.01), y1: plot.top, y2: plot.bottom, class: 'one-percent' }));
   };
+  const marked = v ? [['this', 'this difference']] : [];
   const samples = Array.from({ length: 121 }, (_, i) => 10 ** (-6 + i / 20));
   // A curve with its range over the axis of support, and the same for a
   // change never seen, through `y` of a score.
@@ -216,7 +249,7 @@ export function comparisonChart(v) {
   };
 
   // 1. The score.
-  frame(SCORE, 'Score');
+  frame(SCORE, 'Score', 'Score (log scale)', [[['curve', 'score'], ['band', 'its 95% range'], ['limits', 'limits for the verdict'], ['onePercent', 'a support of 1%'], ...marked]]);
   for (const tick of [0.01, 0.1, 1, 10, 100]) {
     picture.append(svg('line', { x1: slot0, x2: x1, y1: yOf(tick), y2: yOf(tick), class: tick === 0.1 ? 'limit low' : 'grid' }));
     picture.append(text(slot0 - 5, yOf(tick) + 3, 'tick', String(tick), 'end'));
@@ -228,7 +261,10 @@ export function comparisonChart(v) {
 
   // 2. The fit. Each point lies at its support; up and down the points
   // of a row are only spread out, so that they hide each other less.
-  frame(FIT, 'The fit behind the score: every point, and the fitted share of real variants (both groups counting the same)');
+  frame(FIT, 'The fit behind the score: every point, and the fitted share of real variants (both groups counting the same)', 'Share that are real variants', [
+    [['real', 'real variant (at 100%)'], ['possible', 'possible change (at 0%)'], ['curve', 'fitted curve'], ['band', 'its 95% range'], ['onePercent', 'a support of 1%']],
+    [['counted', 'share counted in a slice of the axis (across: the slice; up and down: its 95% range)'], ...marked],
+  ]);
   for (const share of [0, 0.5, 1]) {
     picture.append(svg('line', { x1: slot0, x2: x1, y1: pOf(share), y2: pOf(share), class: 'grid' }));
     picture.append(text(slot0 - 5, pOf(share) + 3, 'tick', `${100 * share}%`, 'end'));
@@ -269,24 +305,19 @@ export function comparisonChart(v) {
     const x = seen ? xOf(10 ** slice.at) : middle;
     const mark = svg('g', { class: 'seen' });
     mark.append(svg('title', {}, `Counted directly: ${count(slice.real)} of the ${count(model.counts.trusted)} real variants (${percent(slice.real / model.counts.trusted)}) and ${percent(slice.possible / model.counts.arbitrary)} of all possible changes ${seen ? `have a support from ${percent(slice.from)} to ${percent(slice.to)}` : 'have never been seen'}. With both groups counting the same, ${slice.real ? percent(slice.share) : 'none'} of these points are real variants (95% range ${percent(slice.low)} to ${percent(slice.high)}). The curve gives ${percent(shareOf(model.score(seen ? 10 ** slice.at : 0)))} here.`));
+    // Across: the slice the circle stands for. Up and down: its range.
+    mark.append(svg('line', { x1: (seen ? xOf(slice.from) : slot0 + 8) + 2, x2: (seen ? xOf(slice.to) : slot1 - 8) - 2, y1: pOf(slice.share), y2: pOf(slice.share), class: 'seen-range' }));
     mark.append(svg('line', { x1: x, x2: x, y1: pOf(slice.high), y2: pOf(slice.low), class: 'seen-range' }));
     mark.append(svg('circle', { cx: x, cy: pOf(slice.share), r: 3.4, class: 'seen-dot' }));
     picture.append(mark);
   }
-
-  // The axis they share.
-  for (let decade = -5; decade <= 0; decade += 1) {
-    picture.append(text(xOf(10 ** decade), FIT.bottom + 14, 'tick', `${Number((100 * 10 ** decade).toPrecision(1))}%`, decade === 0 ? 'end' : 'middle'));
-  }
-  picture.append(text(middle, FIT.bottom + 14, 'tick', 'never seen'));
-  picture.append(text((x0 + x1) / 2, FIT.bottom + 30, 'axis-name', 'Support: the lowest plausible frequency in the best population'));
 
   if (v) {
     const at = xOf(support);
     for (const plot of [SCORE, FIT]) picture.append(svg('line', { x1: at, x2: at, y1: plot.top, y2: plot.bottom, class: 'this' }));
     picture.append(svg('circle', { cx: at, cy: yOf(Number(v.score)), r: 4.5, class: 'this-dot' }));
     picture.append(svg('circle', { cx: at, cy: pOf(shareOf(Number(v.score))), r: 3.5, class: 'this-dot' }));
-    picture.append(text(Math.min(Math.max(at, 150), W - 70), SCORE.top - 8, 'this-label', `this difference: score ${scoreText(Number(v.score))}`));
+    picture.append(text(x1, SCORE.top - 27, 'this-label', `this difference: score ${scoreText(Number(v.score))}`, 'end'));
   }
   return picture;
 }
@@ -299,20 +330,6 @@ export function mixWords(model) {
   return ` One thing is set right first. ${pct(arbitrary)} of all possible changes are transitions (A with G, C with T), but ${pct(trusted)} of the real variants are, and a transition is more often a variant that people carry. The possible changes are therefore weighted so that transitions are as frequent among them as among the real variants: an error then gets no less credit than a real variant for being a transition.`;
 }
 
-/** What the marks of the comparison mean: one entry for each kind of
- *  mark in the picture. */
-export function comparisonLegend(v, help = null) {
-  return el('p', { class: 'legend compare-key' },
-    el('span', { class: 'key' }, el('i', { class: 'swatch line-score' }), ' fitted curve'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch band-score' }), ' its 95% range'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch point-real' }), ' a real variant, at 100%'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch point-possible' }), ' a possible change, at 0%'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch seen-mark' }), ' share counted in a slice'),
-    el('span', { class: 'key' }, el('i', { class: 'line' }), ' 1%'),
-    v ? el('span', { class: 'key' }, el('i', { class: 'swatch this-mark' }), ' this difference') : null,
-    help ? hint('How to read this figure', help) : null);
-}
-
 /** How to read the picture, for the "?" beside it. `brief` leaves out
  *  what the page around the picture already says. */
 export function comparisonHelp(model, brief = false) {
@@ -323,7 +340,7 @@ export function comparisonHelp(model, brief = false) {
       ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like.${mixWords(model)}`
       : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
     el('span', { text: `The lower plot is the fit itself. Every real variant is a blue point (a 1 for the fit) and every possible change a red point (a 0), each at its support. A real variant lies at 100% and a possible change at 0%; around those two lines the points are spread out up and down, only so that they hide each other less. Point at a real variant for its name. A logistic regression is fitted to all these points at once. Its curve runs from the red points to the blue points: at each support it gives the share of points that are real variants. There are about ${each} possible changes for every real variant, so the share is shown as it would be if the two groups were equally large; counted as they are, it would stay near 0% everywhere. At 50% a support is as typical of one group as of the other.` }),
-    el('span', { text: `The curve cannot pass through single points: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. Each circle is counted directly in a slice of the axis, half a step of ten wide: the share of the real variants found there, against the share of the possible changes found there. Its bar is the 95% range. Where the circles lie on the curve, the curve fits.${weighted}` }),
+    el('span', { text: `The curve cannot pass through single points: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. A share can only be counted over a group of points, not at one single support, so the axis is cut into slices of equal width, half a step of ten each (from 0.1% to 0.32%, from 0.32% to 1%, and so on), and each slice gets one circle. The slices are fixed; they are not chosen to suit the curve. The bar across a circle shows its slice, and the circle sits at the average support of the points in it. Its height is the share of the real variants found in the slice, against the share of the possible changes found there. The bar up and down is the 95% range of that share: it is long where a slice holds few real variants. Where the circles lie on the curve, the curve fits.${weighted}` }),
     el('span', { text: `The upper plot is the same curve written as odds: the score is the share divided by the rest. 50% is a score of 1, 91% a score of 10 and 9% a score of 0.1. A change that no dataset has seen is not part of the curve: its score is counted directly, from how many of each group were never seen.` }),
     brief ? null : el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
 }
@@ -343,7 +360,6 @@ export function comparison(v) {
   return el('div', { class: 'evidence-part' },
     el('h4', {}, 'Score against support ', hint('How to read this figure', comparisonHelp(model))),
     el('p', {}, `Score ${scoreText(score)} (95% range ${scoreText(low)} to ${scoreText(high)}). ${reading}`),
-    comparisonLegend(v),
     el('div', { class: 'scroll' }, comparisonChart(v)),
     v.score_basis === 'borrowed' ? el('p', { class: 'muted', text: 'An insertion or deletion: its score is read from the same line as a lower bound.' }) : null);
 }
