@@ -51,6 +51,12 @@ export function scoreModel() {
     ? [...named.values()].map((v) => ({ support: number(v.support), label: `${given(v.rsid) ? v.rsid : 'no rsID'} in ${v.gene}` }))
     : lines.filter((f) => f[0] === 'real').map((f) => ({ support: Number(f[1]), label: 'a variant of a real allele' }));
   const tail = lines.filter((f) => f[0] === 'tail').map((f) => ({ support: Number(f[1]), share: Number(f[2]) }));
+  // Every possible change that was seen, counted by support in hundredths
+  // of a step of ten: fine enough to draw each of them where it lies.
+  const possible = lines.filter((f) => f[0] === 'possible' && f[2]).map((f) => {
+    const [transitions, transversions] = f[2].split(',').map(Number);
+    return { support: Number(f[1]), transitions, transversions };
+  });
   // Share of all possible changes supported at least this well.
   const chance = (support) => (support > 0 ? (tail.filter((t) => t.support <= support * (1 + 1e-9)).pop() || { share: 1 }).share : 1);
   // The smallest support whose score reaches a limit.
@@ -65,7 +71,7 @@ export function scoreModel() {
   };
   state.model = {
     never, beta, counts, mix, score, interval, real, own, levels, chance, supportAt,
-    tail,
+    tail, possible,
     seenShare: counts.arbitrary_seen / counts.arbitrary,
     alleles: accepted.size,
     genes: new Set(state.alleles.filter((a) => accepted.has(a.allele_name)).map((a) => a.gene)).size,
@@ -73,76 +79,111 @@ export function scoreModel() {
   return state.model;
 }
 
-// The real variants and all possible changes by support, in eighths of
-// a step of ten from 0.0001% up: the number of real variants and the
-// (weighted) share of all possible changes in each, and those never seen.
-function spread(model) {
-  const real = Array(48).fill(0);
+// A row of numbers that looks random and is the same every time, so that
+// the points of a picture stay where they are when it is drawn again.
+function shuffler(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Every possible change of the model, as needed to draw each one: how
+ *  many were never seen, and for those that were seen `cells` of
+ *  [log10 of the lowest support, width in steps of ten, how many, how
+ *  many as weighted in the fit]. An analysis kept from an earlier version
+ *  has them only in eighths of a step of ten, and only as weighted. */
+function possibleChanges(model) {
+  const total = model.counts.arbitrary;
+  const { trusted, arbitrary } = model.mix;
+  // What a possible transition and a possible transversion count for.
+  const weight = arbitrary > 0 && arbitrary < 1 ? [trusted / arbitrary, (1 - trusted) / (1 - arbitrary)] : [1, 1];
+  const exact = model.possible.length > 0;
+  const cells = exact
+    ? model.possible.map((c) => [Math.log10(c.support), 0.01, c.transitions + c.transversions, c.transitions * weight[0] + c.transversions * weight[1]])
+    : model.tail.slice(0, 48).map((t, k) => (t.share - (model.tail[k + 1] ? model.tail[k + 1].share : 0)) * total).map((n, k) => [-6 + k / 8, 1 / 8, Math.round(n), n]);
+  const seen = cells.reduce((sum, c) => sum + c[2], 0);
+  return { cells, seen, never: Math.max(0, total - seen), neverWeighted: Math.max(0, total - model.counts.arbitrary_seen), weighted: !exact };
+}
+
+/** The share of points that are real variants, counted directly to hold
+ *  against the curve: among the points never seen, and in each slice of
+ *  half a step of ten of support. Possible changes count as weighted in
+ *  the fit. The range is the 95% range (Wilson) of a share of that many
+ *  points. Each is { at, from, to, real, possible, share, low, high },
+ *  with `at` the mean place of the points (log10 of support; null for
+ *  those never seen). Slices without any point are left out. */
+function countedShares(model, changes) {
+  const z = 1.96;
+  const counted = (real, possible, where) => {
+    const n = real + possible;
+    const p = real / n;
+    const middle = (p + (z * z) / (2 * n)) / (1 + (z * z) / n);
+    const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n);
+    return { ...where, real, possible, share: p, low: Math.max(0, middle - half), high: Math.min(1, middle + half) };
+  };
+  const slice = (x) => Math.min(11, Math.max(0, Math.floor((x + 6) * 2 + 1e-6)));
+  const slices = Array.from({ length: 12 }, () => ({ real: 0, possible: 0, sum: 0 }));
   let never = 0;
   for (const variant of model.real) {
-    if (!(variant.support > 0)) never += 1;
-    else real[Math.min(47, Math.max(0, Math.floor((Math.log10(variant.support) + 6) * 8 + 1e-9)))] += 1;
+    if (!(variant.support > 0)) { never += 1; continue; }
+    const x = Math.log10(Math.min(1, Math.max(1e-6, variant.support)));
+    const into = slices[slice(x)];
+    into.real += 1;
+    into.sum += x;
   }
-  const all = model.tail.slice(0, 48).map((t, k) => t.share - (model.tail[k + 1] ? model.tail[k + 1].share : 0));
-  while (all.length < 48) all.push(0);
-  return { real, never, all, allNever: 1 - model.seenShare };
+  for (const [low, wide, , weighted] of changes.cells) {
+    const into = slices[slice(low)];
+    into.possible += weighted;
+    into.sum += weighted * (low + wide / 2);
+  }
+  const shares = [];
+  if (never + changes.neverWeighted > 0) shares.push(counted(never, changes.neverWeighted, { at: null, from: 0, to: 0 }));
+  slices.forEach((s, k) => {
+    if (s.real + s.possible > 0) shares.push(counted(s.real, s.possible, { at: s.sum / (s.real + s.possible), from: 10 ** (-6 + k / 2), to: 10 ** (-6 + (k + 1) / 2) }));
+  });
+  return shares;
 }
 
-/** The score counted directly, to hold against the curve: in each half
- *  step of ten of support (and among the changes never seen), the share
- *  of the real variants found there divided by the share of all possible
- *  changes found there. The range is the 95% range (Wilson) that the
- *  number of real variants allows; the possible changes are so many that
- *  their share adds little to it. Each is { support, from, to, real,
- *  all, ratio, low, high }, with support 0 for the changes never seen. */
-export function observed(model) {
-  const { real, never, all, allNever } = spread(model);
-  const total = Math.max(1, model.real.length);
-  const z = 1.96;
-  const counted = (n, share, where) => {
-    const p = n / total;
-    const middle = (p + (z * z) / (2 * total)) / (1 + (z * z) / total);
-    const half = (z * Math.sqrt((p * (1 - p)) / total + (z * z) / (4 * total * total))) / (1 + (z * z) / total);
-    return { ...where, real: n, all: share, ratio: p / share, low: Math.max(0, middle - half) / share, high: (middle + half) / share };
-  };
-  const points = [];
-  if (allNever > 0) points.push(counted(never, allNever, { support: 0, from: 0, to: 0 }));
-  for (let first = 0; first < 48; first += 4) {
-    const cells = [0, 1, 2, 3].map((k) => first + k);
-    const share = cells.reduce((sum, k) => sum + all[k], 0);
-    if (!(share > 0)) continue;
-    // Where in the window the possible changes lie, on the axis of support.
-    const at = cells.reduce((sum, k) => sum + all[k] * (-6 + (k + 0.5) / 8), 0) / share;
-    points.push(counted(cells.reduce((sum, k) => sum + real[k], 0), share, { support: 10 ** at, from: 10 ** (-6 + first / 8), to: 10 ** (-6 + (first + 4) / 8) }));
-  }
-  return points;
-}
-
-/** A picture of what a difference was compared with. On one axis of
- *  support: the score curve with its uncertainty and the two limits, the
- *  score counted directly as circles to hold against it, the real
- *  variants as marks along its foot, and how the real variants and all
- *  possible changes spread over support as bars. `v` marks one
- *  difference; without it the picture shows the curve alone. */
+/** A picture of what a difference was compared with, in two plots over
+ *  one axis of support. Above, the score: its curve with its uncertainty
+ *  and the two limits. Below, the logistic regression the curve comes
+ *  from: every real variant as a point in one row, every possible change
+ *  as a point in another, and between them the fitted share of points
+ *  that are real variants. `v` marks one difference; without it the
+ *  picture shows the fit alone. */
 export function comparisonChart(v) {
   const model = scoreModel();
   if (!model) return null;
   const support = v ? number(v.support) : NaN;
   const W = 700;
   const [slot0, slot1, x0, x1] = [52, 104, 122, 688];
-  // Three plots under each other: the same axis of support, an axis of
-  // its own for each.
   const SCORE = { top: 40, bottom: 170 };
-  const REAL = { top: 212, bottom: 268 };
-  const ALL = { top: 310, bottom: 366 };
-  const H = ALL.bottom + 38;
-  const xOf = (s) => (s > 0 ? x0 + ((Math.log10(Math.min(1, Math.max(1e-6, s))) + 6) / 6) * (x1 - x0) : (slot0 + slot1) / 2);
+  // The fit: a row of points for each group, and the axis of the fitted
+  // share between them.
+  const FIT = { top: 212, bottom: 376 };
+  const ROW1 = { top: FIT.top + 3, bottom: FIT.top + 31 };
+  const AXIS = { top: FIT.top + 40, bottom: FIT.top + 118 };
+  const ROW0 = { top: FIT.top + 124, bottom: FIT.bottom - 3 };
+  const H = FIT.bottom + 38;
+  const middle = (slot0 + slot1) / 2;
+  const xOf = (s) => (s > 0 ? x0 + ((Math.log10(Math.min(1, Math.max(1e-6, s))) + 6) / 6) * (x1 - x0) : middle);
   const [yLow, yHigh] = [Math.log10(0.002), Math.log10(300)];
   const yOf = (score) => SCORE.bottom - ((Math.log10(Math.min(300, Math.max(0.002, score))) - yLow) / (yHigh - yLow)) * (SCORE.bottom - SCORE.top);
+  // From a score back to what the regression gives: of the points with
+  // this support, the share that are real variants.
+  const overall = model.counts.trusted / model.counts.arbitrary;
+  const shareOf = (score) => (score * overall) / (1 + score * overall);
+  const highest = shareOf(model.interval(1)[1]);
+  const full = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find((edge) => edge >= highest) || 1;
+  const pOf = (share) => AXIS.bottom - (Math.min(full, Math.max(0, share)) / full) * (AXIS.bottom - AXIS.top);
+  const changes = possibleChanges(model);
+  const count = (n) => n.toLocaleString('en');
   const picture = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'compare', role: 'img',
-    'aria-label': v
-      ? `Three plots over the same axis of support: the score, the real variants and all possible changes. This difference has a support of ${support > 0 ? percent(support) : 'zero (never seen)'} and a score of ${scoreText(Number(v.score))}.`
-      : 'Three plots over the same axis of support: the score as a smooth curve, the real variants and all possible changes it was made from.' });
+    'aria-label': `Two plots over the same axis of support. Above, the score as a smooth curve. Below, the fit it comes from: ${count(model.real.length)} real variants and ${count(model.counts.arbitrary)} possible changes as points, and the fitted share of points that are real variants.${v ? ` This difference has a support of ${support > 0 ? percent(support) : 'zero (never seen)'} and a score of ${scoreText(Number(v.score))}.` : ''}` });
   const text = (x, y, cls, words, anchor = 'middle') => svg('text', { x, y, class: cls, 'text-anchor': anchor }, words);
   const frame = (plot, title) => {
     picture.append(svg('rect', { x: slot0, y: plot.top, width: slot1 - slot0, height: plot.bottom - plot.top, class: 'panel' }));
@@ -150,8 +191,19 @@ export function comparisonChart(v) {
     picture.append(text(slot0, plot.top - 8, 'plot-title', title, 'start'));
     for (let decade = -6; decade <= 0; decade += 1) {
       picture.append(svg('line', { x1: xOf(10 ** decade), x2: xOf(10 ** decade), y1: plot.top, y2: plot.bottom, class: 'grid' }));
-    }    // The frequency a variant must demonstrably reach to be called common.
+    }
+    // The frequency a variant must demonstrably reach to be called common.
     picture.append(svg('line', { x1: xOf(0.01), x2: xOf(0.01), y1: plot.top, y2: plot.bottom, class: 'one-percent' }));
+  };
+  const samples = Array.from({ length: 121 }, (_, i) => 10 ** (-6 + i / 20));
+  // A curve with its range over the axis of support, and the same for a
+  // change never seen, through `y` of a score.
+  const fitted = (y) => {
+    const band = [...samples.map((s) => `${xOf(s).toFixed(1)},${y(model.interval(s)[1]).toFixed(1)}`),
+      ...[...samples].reverse().map((s) => `${xOf(s).toFixed(1)},${y(model.interval(s)[0]).toFixed(1)}`)];
+    picture.append(svg('polygon', { points: band.join(' '), class: 'band' }));
+    picture.append(svg('polyline', { points: samples.map((s) => `${xOf(s).toFixed(1)},${y(model.score(s)).toFixed(1)}`).join(' '), class: 'curve' }));
+    picture.append(svg('line', { x1: slot0 + 8, x2: slot1 - 8, y1: y(model.never), y2: y(model.never), class: 'curve' }));
   };
 
   // 1. The score.
@@ -163,81 +215,76 @@ export function comparisonChart(v) {
   picture.append(svg('line', { x1: slot0, x2: x1, y1: yOf(state.limit), y2: yOf(state.limit), class: 'limit high' }));
   picture.append(text(x0 + 6, yOf(state.limit) - 4, 'limit-name high', `supported from ${state.limit}`, 'start'));
   picture.append(text(x1 - 4, yOf(0.1) + 11, 'limit-name low', 'needs confirmation up to 0.1', 'end'));
-  const samples = Array.from({ length: 121 }, (_, i) => 10 ** (-6 + i / 20));
-  const band = [...samples.map((s) => `${xOf(s).toFixed(1)},${yOf(model.interval(s)[1]).toFixed(1)}`),
-    ...samples.reverse().map((s) => `${xOf(s).toFixed(1)},${yOf(model.interval(s)[0]).toFixed(1)}`)];
-  samples.reverse();
-  picture.append(svg('polygon', { points: band.join(' '), class: 'band' }));
-  picture.append(svg('polyline', { points: samples.map((s) => `${xOf(s).toFixed(1)},${yOf(model.score(s)).toFixed(1)}`).join(' '), class: 'curve' }));
-  picture.append(svg('line', { x1: slot0 + 8, x2: slot1 - 8, y1: yOf(model.never), y2: yOf(model.never), class: 'curve' }));
-  // The real variants, one mark each along the foot of the plot: where
-  // the curve rests on many examples and where on few.
-  for (const variant of model.real) {
-    if (!(variant.support > 0)) continue;
-    const mark = svg('line', { x1: xOf(variant.support), x2: xOf(variant.support), y1: SCORE.bottom - 7, y2: SCORE.bottom - 1, class: 'rug' });
-    mark.append(svg('title', {}, `${variant.label}: support ${percent(variant.support)}`));
+  fitted(yOf);
+
+  // 2. The fit. Each point lies at its support; up and down the points
+  // of a row are only spread out, so that they hide each other less.
+  frame(FIT, 'The fit behind the score: every point, and the fitted share of points that are real variants');
+  const random = shuffler(20260);
+  // Every possible change is one point. They are far too many for a mark
+  // each, so they are drawn as a few paths of dots (a line of no length
+  // with round ends), one on top of the other: where points crowd, the
+  // row gets darker.
+  const layers = [[], [], []];
+  const dot = (x, y) => layers[Math.floor(random() * layers.length)].push(`M${x.toFixed(1)} ${y.toFixed(1)}h.01`);
+  const tall0 = ROW0.bottom - ROW0.top - 4;
+  for (const [low, wide, n] of changes.cells) {
+    const [left, right] = [x0 + ((low + 6) / 6) * (x1 - x0), x0 + ((Math.min(0, low + wide) + 6) / 6) * (x1 - x0)];
+    for (let i = 0; i < n; i += 1) dot(left + random() * (right - left), ROW0.top + 2 + random() * tall0);
+  }
+  for (let i = 0; i < changes.never; i += 1) dot(slot0 + 7 + random() * (slot1 - slot0 - 14), ROW0.top + 2 + random() * tall0);
+  const row0 = svg('g', { class: 'possible-dots' });
+  row0.append(svg('title', {}, `All ${count(model.counts.arbitrary)} possible changes, each a point at its support: ${count(changes.seen)} that some dataset has seen and ${count(changes.never)} that none has.${changes.weighted ? ' This analysis was kept from an earlier version of igpop: the two numbers are weighted by kind, as in the fit, and the points are placed less finely.' : ''}`));
+  // A sheet under the points, so that the whole row answers the pointer.
+  row0.append(svg('rect', { x: slot0, y: ROW0.top, width: x1 - slot0, height: ROW0.bottom - ROW0.top, class: 'sheet' }));
+  for (const layer of layers) row0.append(svg('path', { d: layer.join('') }));
+  picture.append(row0);
+  // Every real variant is one point, with its name.
+  const tall1 = ROW1.bottom - ROW1.top - 6;
+  for (const variant of [...model.real].sort((a, b) => a.support - b.support)) {
+    const seen = variant.support > 0;
+    const point = svg('circle', { cx: seen ? xOf(variant.support) : slot0 + 8 + random() * (slot1 - slot0 - 16), cy: ROW1.top + 3 + random() * tall1, r: 2.3, class: 'real-dot' });
+    point.append(svg('title', {}, `${variant.label}: ${seen ? `support ${percent(variant.support)}` : 'never seen'}`));
+    picture.append(point);
+  }
+  // Between the rows: the share of points that are real variants, as the
+  // regression gives it.
+  for (const share of [0, full]) {
+    picture.append(svg('line', { x1: slot0, x2: x1, y1: pOf(share), y2: pOf(share), class: share ? 'grid' : 'base' }));
+    picture.append(text(slot0 - 5, pOf(share) + 3, 'tick', `${Number((100 * share).toPrecision(1))}%`, 'end'));
+  }
+  fitted((score) => pOf(shareOf(score)));
+  // What the curve has to pass through: the share counted directly in
+  // each slice of the axis, with its range.
+  for (const slice of countedShares(model, changes)) {
+    const seen = slice.at !== null;
+    const x = seen ? xOf(10 ** slice.at) : middle;
+    const mark = svg('g', { class: 'seen' });
+    mark.append(svg('title', {}, `Counted directly: ${count(slice.real)} real ${slice.real === 1 ? 'variant' : 'variants'} and ${count(Math.round(slice.possible))} possible changes (weighted as in the fit) ${seen ? `have a support from ${percent(slice.from)} to ${percent(slice.to)}` : 'have never been seen'}. Of these points ${slice.real ? percent(slice.share) : 'none'} are real variants (95% range ${percent(slice.low)} to ${percent(slice.high)}). The curve gives ${percent(shareOf(model.score(seen ? 10 ** slice.at : 0)))} here.`));
+    mark.append(svg('line', { x1: x, x2: x, y1: pOf(slice.high), y2: pOf(slice.low), class: 'seen-range' }));
+    mark.append(svg('circle', { cx: x, cy: pOf(slice.share), r: 3.4, class: 'seen-dot' }));
     picture.append(mark);
   }
-  // How well the curve fits: the score counted directly, with its range.
-  // A window without a real variant has a mark at the foot and only an
-  // upper end.
-  for (const point of observed(model)) {
-    const x = point.support > 0 ? xOf(point.support) : (slot0 + slot1) / 2;
-    const where = point.support > 0 ? `a support from ${percent(point.from)} to ${percent(point.to)}` : 'never been seen';
-    const group = svg('g', { class: 'seen' });
-    group.append(svg('title', {}, `Counted directly: ${point.real} of ${model.real.length} real variants and ${pct(point.all)} of all possible changes have ${where}. That is a ratio of ${scoreText(point.ratio)} (95% range ${scoreText(point.low)} to ${scoreText(point.high)}); the curve gives ${scoreText(model.score(point.support))}.`));
-    group.append(svg('line', { x1: x, x2: x, y1: yOf(point.high), y2: point.real ? yOf(point.low) : SCORE.bottom, class: 'seen-range' }));
-    group.append(point.real
-      ? svg('circle', { cx: x, cy: yOf(point.ratio), r: 3.4, class: 'seen-dot' })
-      : svg('path', { d: `M${x - 4},${SCORE.bottom - 7}h8l-4,6z`, class: 'seen-dot' }));
-    picture.append(group);
-  }
-
-  // 2 and 3. How the two groups spread over support: the share of the
-  // group in each eighth of a step of ten, and the share never seen.
-  const step = (x1 - x0) / 48;
-  const histogram = (plot, title, shares, never, cls, noun) => {
-    frame(plot, title);
-    const tall = plot.bottom - plot.top;
-    // The axis ends at a round share just above the tallest bar.
-    const most = Math.max(...shares, 1e-9);
-    const top = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find((edge) => edge >= most) || 1;
-    for (const [share, y] of [[0, plot.bottom], [top, plot.top]]) picture.append(text(slot0 - 5, y + (share ? 8 : 0), 'tick', `${Number((100 * share).toPrecision(1))}%`, 'end'));
-    shares.forEach((share, k) => {
-      if (!(share > 0)) return;
-      const height = Math.max(1, (share / top) * tall);
-      const bar = svg('rect', { x: x0 + k * step + 0.5, y: plot.bottom - height, width: step - 1, height, class: cls });
-      bar.append(svg('title', {}, `${pct(share)} of ${noun} have a support from ${percent(10 ** (-6 + k / 8))}`));
-      picture.append(bar);
-    });
-    // Never seen: a bar of its own, with its share written on it.
-    const height = never > 0 ? Math.max(1, Math.min(1, never / top) * (tall - 12)) : 0;
-    if (height) picture.append(svg('rect', { x: slot0 + 10, y: plot.bottom - height, width: slot1 - slot0 - 20, height, class: cls }));
-    picture.append(text((slot0 + slot1) / 2, plot.bottom - height - 3, 'count', never > 0 ? pct(never) : 'none'));
-    picture.append(svg('line', { x1: slot0, x2: x1, y1: plot.bottom, y2: plot.bottom, class: 'base' }));
-  };
-  const { real: realCounts, never: realNever, all: allShares, allNever } = spread(model);
-  const reals = Math.max(1, model.real.length);
-  histogram(REAL, `Real variants (${model.real.length.toLocaleString('en')})`, realCounts.map((n) => n / reals), realNever / reals, 'real', 'the real variants');
-  histogram(ALL, `All possible changes (${model.counts.arbitrary.toLocaleString('en')}, weighted by kind)`, allShares, allNever, 'arbitrary', 'all possible changes');
+  picture.append(text(slot0 - 5, (ROW1.top + ROW1.bottom) / 2 + 3, 'tick', 'real', 'end'));
+  picture.append(text(slot0 - 5, (ROW0.top + ROW0.bottom) / 2 + 3, 'tick', 'possible', 'end'));
 
   // The axis they share.
   for (let decade = -5; decade <= 0; decade += 1) {
-    picture.append(text(xOf(10 ** decade), ALL.bottom + 14, 'tick', `${Number((100 * 10 ** decade).toPrecision(1))}%`, decade === 0 ? 'end' : 'middle'));
+    picture.append(text(xOf(10 ** decade), FIT.bottom + 14, 'tick', `${Number((100 * 10 ** decade).toPrecision(1))}%`, decade === 0 ? 'end' : 'middle'));
   }
-  picture.append(text((slot0 + slot1) / 2, ALL.bottom + 14, 'tick', 'never seen'));
-  picture.append(text((x0 + x1) / 2, ALL.bottom + 30, 'axis-name', 'Support: the lowest plausible frequency in the best population'));
+  picture.append(text(middle, FIT.bottom + 14, 'tick', 'never seen'));
+  picture.append(text((x0 + x1) / 2, FIT.bottom + 30, 'axis-name', 'Support: the lowest plausible frequency in the best population'));
 
   if (v) {
     const at = xOf(support);
-    for (const plot of [SCORE, REAL, ALL]) picture.append(svg('line', { x1: at, x2: at, y1: plot.top, y2: plot.bottom, class: 'this' }));
+    for (const plot of [SCORE, FIT]) picture.append(svg('line', { x1: at, x2: at, y1: plot.top, y2: plot.bottom, class: 'this' }));
     picture.append(svg('circle', { cx: at, cy: yOf(Number(v.score)), r: 4.5, class: 'this-dot' }));
+    picture.append(svg('circle', { cx: at, cy: pOf(shareOf(Number(v.score))), r: 3.5, class: 'this-dot' }));
     picture.append(text(Math.min(Math.max(at, 150), W - 70), SCORE.top - 8, 'this-label', `this difference: score ${scoreText(Number(v.score))}`));
   }
   return picture;
 }
 
-/** What the marks of the comparison mean. */
 /** Why and how the possible changes are weighted, in words; nothing
  *  where the two groups have the same mix of kinds. */
 export function mixWords(model) {
@@ -246,13 +293,15 @@ export function mixWords(model) {
   return ` One thing is set right first. ${pct(arbitrary)} of all possible changes are transitions (A with G, C with T), but ${pct(trusted)} of the real variants are, and a transition is more often a variant that people carry. The possible changes are therefore weighted so that transitions are as frequent among them as among the real variants: an error then gets no less credit than a real variant for being a transition.`;
 }
 
+/** What the marks of the comparison mean: one entry for each kind of
+ *  mark in the picture. */
 export function comparisonLegend(v, help = null) {
   return el('p', { class: 'legend compare-key' },
-    el('span', { class: 'key' }, el('i', { class: 'swatch line-score' }), ' score'),
+    el('span', { class: 'key' }, el('i', { class: 'swatch line-score' }), ' fitted curve'),
     el('span', { class: 'key' }, el('i', { class: 'swatch band-score' }), ' its 95% range'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch seen-mark' }), ' counted directly'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch real' }), ' real variants'),
-    el('span', { class: 'key' }, el('i', { class: 'swatch' }), ' all possible changes'),
+    el('span', { class: 'key' }, el('i', { class: 'swatch point-real' }), ' a real variant'),
+    el('span', { class: 'key' }, el('i', { class: 'swatch point-possible' }), ' a possible change'),
+    el('span', { class: 'key' }, el('i', { class: 'swatch seen-mark' }), ' share counted in a slice'),
     el('span', { class: 'key' }, el('i', { class: 'line' }), ' 1%'),
     v ? el('span', { class: 'key' }, el('i', { class: 'swatch this-mark' }), ' this difference') : null,
     help ? hint('How to read this figure', help) : null);
@@ -261,12 +310,15 @@ export function comparisonLegend(v, help = null) {
 /** How to read the picture, for the "?" beside it. `brief` leaves out
  *  what the page around the picture already says. */
 export function comparisonHelp(model, brief = false) {
+  const each = Math.round(model.counts.arbitrary / Math.max(1, model.counts.trusted));
+  const weighted = !brief && mixWords(model) ? ' In the fit and in the circles a possible transition counts for more than a possible transversion, as said above, so the share is not exactly that of the points you see.' : '';
   return el('span', { class: 'help-text' },
     brief ? null : el('span', { text: model.own
-      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like. The line is the score: how much more typical a support is of real variants than of possible changes. It is fitted to all of them at once, so it has no steps.${mixWords(model)}`
+      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like.${mixWords(model)}`
       : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
-    el('span', { text: 'The open circles show how well the line fits. Each is the score counted directly in half a step of ten of support: the share of the real variants found there, divided by the share of all possible changes found there. Its bar is the 95% range that the number of real variants there allows; it takes the variants as independent, so it is somewhat too narrow. Circles that lie on the line, or whose bars reach it, mean that the line fits. A triangle at the foot stands where no real variant was found, with the highest ratio that is still plausible. The short marks along the foot are the real variants, one each.' }),
-    el('span', { text: 'The three plots share the axis of support. The upper one is the score; the two below show how the real variants and all possible changes spread over support, each as a share of its own group.' }),
+    el('span', { text: `The lower plot is the fit itself. Every real variant is a point in the upper row and every possible change a point in the lower row, each at its support; up and down the points are only spread out so that they hide each other less. Point at a real variant for its name. A logistic regression is fitted to all these points at once. For each support it gives the share of points that are real variants: that is the curve between the two rows.` }),
+    el('span', { text: `The curve cannot pass through the points themselves: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. Each circle is counted directly in a slice of the axis, half a step of ten wide: of the points in the slice, the share that are real variants. Its bar is the 95% range of that share. Where the circles lie on the curve, the curve fits. The share stays low even at the right end because there are about ${each} possible changes for every real variant.${weighted || (mixWords(model) ? ' Possible changes are weighted by kind in the fit and in the circles, so the share is not exactly that of the points you see.' : '')}` }),
+    el('span', { text: `The upper plot is the same curve, turned into the score. The share is written as odds (real variants to possible changes) and divided by the odds overall, ${model.counts.trusted} to ${model.counts.arbitrary.toLocaleString('en')}. A score of 1 therefore means a support as typical of one group as of the other, and a score of 10 one that is ten times more typical of real variants. A change that no dataset has seen is not part of the curve: its score is counted directly, from how many of each group were never seen.` }),
     brief ? null : el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
 }
 

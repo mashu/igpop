@@ -21,7 +21,7 @@ inside your browser tab:
 | Tiles | Number of alleles per verdict. Click one to filter the list. |
 | Alleles, gene by gene | One table per gene. A row is an allele: the tick for the final table, its name, verdict and weakest score, then the base it has at every variable position of the gene, each in the colour of its verdict, then the main reason it did not pass or how it passed. Search and filters above. |
 | An opened allele | Select a row to open it under its bases. Every difference from the reference with its verdict, score and a frequency line: one mark per population, placed by the share of chromosomes that carry the base, from one in a million to all, with the 1% line. The `?` beside a column title explains the column. A difference at a position where the 1000 Genomes genotypes are less dependable carries the label "less reliable position"; pointing at it says which check failed. Below: the haplotype check as bars per superpopulation, and the alignment of the gene. In the alignment, pointing at a column highlights it and shows the position, the reference base, the base of the allele and, for a difference, its rsID, verdict and frequency. With the keyboard, the arrow keys jump between the differences of the allele. |
-| Score and checks | The calibration table as bars, and how the trusted alleles fared. |
+| Score and checks | The score curve with the fit behind it, point by point; the haplotype calibration; and how the trusted alleles fared. |
 | Final table | Above the genes: how many alleles are in the final table, buttons that include or exclude the alleles shown, and its downloads. Every row has a tick. |
 | Report | The run in the order to read it: what came out, which alleles to look at, and whether the result can be relied on. |
 | Files | Your final table, and every file of the run. |
@@ -348,23 +348,27 @@ on it in the alignment) shows:
   run and how well that score is known, how many of all possible changes
   are supported at least as well, and whether a test showed a frequency of
   1% or more.
-- **What it was compared with**: a picture on one axis of support. The
-  line is the score, with a band for its uncertainty and dashed lines at
-  the two limits (2 and 0.1 unless you move the first). Open circles
-  show how well the line fits: each is the score counted directly in
-  half a step of ten of support (the share of the real variants found
-  there, divided by the share of all possible changes found there),
-  with a bar for its 95% range; a triangle at the foot stands where no
-  real variant was found. Circles on the line mean that the line fits.
-  The grouping serves only this check: the line itself is fitted to
-  every variant. Short marks along the foot are the real variants, one
-  each (point at one for its rsID and gene), so you see where the line
-  rests on many examples and where on few. Below, bars show how the
-  real variants and all possible changes spread over support. The
-  difference is marked on the line. Because the line has no steps, a
-  difference just below a limit is visibly close to one just above it.
-  The same picture, without a marked difference, is under **Score and
-  checks**. See [The score](score.md).
+- **What it was compared with**: two plots over one axis of support.
+  The upper one is the score: its curve, a band for its uncertainty and
+  dashed lines at the two limits (2 and 0.1 unless you move the first).
+  The lower one is the fit that the curve comes from. Every real variant
+  of the run is a point in the upper row (point at it for its rsID and
+  gene) and every possible change a point in the lower row, each at its
+  support; up and down the points are only spread out. The curve between
+  the rows is what the logistic regression gives for each support: the
+  share of points that are real variants. The curve cannot pass through
+  the points themselves, since a point is either the one or the other.
+  What it has to pass through are the open circles: each is counted
+  directly in a slice of the axis, half a step of ten wide, as the share
+  of the points there that are real variants, with a bar for its 95%
+  range. Where the circles lie on the curve, the curve fits. The share
+  stays well below 100% even at the right end, because there are far
+  more possible changes than real variants; the score is this share,
+  written as odds and divided by the odds overall. The difference is
+  marked on both curves. Because the curve has no steps, a difference
+  just below a limit is visibly close to one just above it. The same
+  picture, without a marked difference, is under **Score and checks**.
+  See [The score](score.md).
 
 ## The score first, the limit as a setting
 

@@ -54,16 +54,12 @@
 .compare .axis-name { font-size: 10.5px; fill: var(--muted); }
 .compare .band { fill: var(--accent); opacity: 0.16; }
 .compare .curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.compare .real { fill: var(--accent); }
-.compare .arbitrary { fill: var(--grey); opacity: 0.75; }
-.compare .count { font-size: 10px; fill: var(--ink); }
 .compare .this { stroke: var(--ink); stroke-width: 1.2; }
 .compare .this-dot { fill: var(--ink); stroke: var(--surface, #fff); stroke-width: 2; }
 .compare .this-label { font-size: 11px; font-weight: 700; fill: var(--ink); }
 .compare .plot-title { font-size: 11px; font-weight: 700; fill: var(--ink); }
 .compare-key { margin: 0.2rem 0; }
 .compare .one-percent { stroke: var(--confirm); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.swatch.real { background: var(--accent); }
 .swatch.line-score { background: var(--accent); height: 2px; width: 1rem; vertical-align: 0.25rem; border-radius: 0; }
 .swatch.band-score { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .swatch.this-mark { background: var(--ink); width: 2px; border-radius: 0; }
@@ -78,9 +74,15 @@
 .bars td:nth-child(2) { width: 55%; }
 .calibration td:nth-child(2), .calibration td:nth-child(3) { width: 30%; }
 .calibration .bar-fill { max-width: 60%; }
-/* The score counted directly, held against the curve, and the real
-   variants along the foot of the plot. */
-.compare .rug { stroke: var(--accent); stroke-width: 1; opacity: 0.55; }
+/* The fit behind the score: every real variant and every possible
+   change as a point. */
+.compare .possible-dots path { fill: none; stroke: var(--grey); stroke-width: 1.5; stroke-linecap: round; opacity: 0.5; }
+.compare .possible-dots .sheet { fill: transparent; }
+.compare .real-dot { fill: var(--accent); opacity: 0.85; }
+.compare .real-dot:hover { opacity: 1; stroke: var(--ink); stroke-width: 1; }
+.swatch.point-real, .swatch.point-possible { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+.swatch.point-real { background: var(--accent); }
+.swatch.point-possible { background: var(--grey); }
 .compare .seen-range { stroke: var(--ink); stroke-width: 1.1; opacity: 0.8; }
 .compare .seen-dot { fill: var(--surface, #fff); stroke: var(--ink); stroke-width: 1.4; }
 .swatch.seen-mark { background: var(--surface, #fff); border: 1.5px solid var(--ink); border-radius: 50%; width: 0.6rem; height: 0.6rem; }
