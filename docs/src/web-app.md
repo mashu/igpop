@@ -352,11 +352,12 @@ on it in the alignment) shows:
   The upper one is the score: its curve, a band for its uncertainty and
   dashed lines at the two limits (2 and 0.1 unless you move the first).
   The lower one is the fit that the curve comes from. Every real variant
-  of the run is a point in the upper row (a 1 for the fit; point at it
-  for its rsID and gene) and every possible change a point in the lower
-  row (a 0), each at its support; up and down the points are only spread
-  out. The curve of the logistic regression runs from the lower row to
-  the upper row: for each support, the share of points that are real
+  of the run is a blue point at 100% (a 1 for the fit; point at it for
+  its rsID and gene) and every possible change a red point at 0% (a 0),
+  each at its support; around those two lines the points are only spread
+  out up and down. The curve of the logistic regression runs from the
+  red points to the blue points: for each support, the share of points
+  that are real
   variants. Because there are far more possible changes than real
   variants, the share is shown as it would be if the two groups were
   equally large; counted as they are, it would stay near 0% everywhere.
