@@ -364,7 +364,10 @@ on it in the alignment) shows:
   rest: 50% is a score of 1, 91% a score of 10 and 9% a score of 0.1.
   The switch **Upright axis** above the plot changes only what that axis
   shows: the share from 0% to 100%, where the curve is an S, or the
-  score on a log scale, where the same curve is nearly straight. Dashed
+  score on a log scale, where the same curve is nearly straight. The
+  points do not move when you switch: they lie at the two ends in both
+  views, since all real is 100% as a share and odds without end as a
+  score, and none is 0% and 0. Dashed
   lines mark the two limits of the verdict (2 and 0.1 unless you move
   the first) in both views.
 
