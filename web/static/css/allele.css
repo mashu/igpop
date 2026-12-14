@@ -79,8 +79,6 @@
 .compare .real-dot { fill: var(--positive); opacity: 0.85; }
 .compare .real-dot:hover { opacity: 1; stroke: var(--ink); stroke-width: 1; }
 .compare .curve-edge { fill: none; stroke: var(--surface, #fff); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.85; }
-.compare .seen-range { stroke: var(--ink); stroke-width: 1.1; opacity: 0.8; }
-.compare .seen-dot { fill: var(--surface, #fff); stroke: var(--ink); stroke-width: 1.4; }
 .compare .key-name { font-size: 10px; fill: var(--muted); }
 .compare .possible-key { fill: var(--negative); }
 /* The switch for the upright axis of the picture. */

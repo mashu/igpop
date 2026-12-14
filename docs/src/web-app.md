@@ -368,15 +368,10 @@ on it in the alignment) shows:
   lines mark the two limits of the verdict (2 and 0.1 unless you move
   the first) in both views.
 
-  The curve cannot pass through single points, since a point is either
-  the one or the other. What it has to pass through are the open
-  circles. A share can only be counted over a group of points, so the
-  axis is cut into fixed slices of equal width, half a step of ten each,
-  and each slice gets one circle: the share of the real variants found
-  there against the share of the possible changes found there. The bar
-  across a circle shows its slice, the bar up and down its 95% range,
-  and the circle sits at the average support of the points in the slice.
-  Where the circles lie on the curve, the curve fits.
+  The curve does not pass through single points, since a point is
+  either the one or the other: it is high where blue points are many for
+  the red points around them, and low where red points lie without blue
+  ones.
 
   The plot names its axes and has its legend above it, and the
   difference is marked on the curve. Because the curve has no steps, a
