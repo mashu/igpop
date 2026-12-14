@@ -352,19 +352,22 @@ on it in the alignment) shows:
   The upper one is the score: its curve, a band for its uncertainty and
   dashed lines at the two limits (2 and 0.1 unless you move the first).
   The lower one is the fit that the curve comes from. Every real variant
-  of the run is a point in the upper row (point at it for its rsID and
-  gene) and every possible change a point in the lower row, each at its
-  support; up and down the points are only spread out. The curve between
-  the rows is what the logistic regression gives for each support: the
-  share of points that are real variants. The curve cannot pass through
-  the points themselves, since a point is either the one or the other.
-  What it has to pass through are the open circles: each is counted
-  directly in a slice of the axis, half a step of ten wide, as the share
-  of the points there that are real variants, with a bar for its 95%
-  range. Where the circles lie on the curve, the curve fits. The share
-  stays well below 100% even at the right end, because there are far
-  more possible changes than real variants; the score is this share,
-  written as odds and divided by the odds overall. The difference is
+  of the run is a point in the upper row (a 1 for the fit; point at it
+  for its rsID and gene) and every possible change a point in the lower
+  row (a 0), each at its support; up and down the points are only spread
+  out. The curve of the logistic regression runs from the lower row to
+  the upper row: for each support, the share of points that are real
+  variants. Because there are far more possible changes than real
+  variants, the share is shown as it would be if the two groups were
+  equally large; counted as they are, it would stay near 0% everywhere.
+  The curve cannot pass through single points, since a point is either
+  the one or the other. What it has to pass through are the open
+  circles: each is counted directly in a slice of the axis, half a step
+  of ten wide, as the share of the real variants found there against the
+  share of the possible changes found there, with a bar for its 95%
+  range. Where the circles lie on the curve, the curve fits. The score
+  is this share written as odds: 50% is a score of 1, 91% a score of 10
+  and 9% a score of 0.1. The difference is
   marked on both curves. Because the curve has no steps, a difference
   just below a limit is visibly close to one just above it. The same
   picture, without a marked difference, is under **Score and checks**.
