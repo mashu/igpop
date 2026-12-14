@@ -3,7 +3,7 @@
 import { selectionFiles } from './choice.js?v=BUILD';
 import { $, el, hint, plural } from './dom.js?v=BUILD';
 import { datasetsOf, populations } from './populations.js?v=BUILD';
-import { comparisonChart, comparisonHelp, mixWords, scoreModel } from './score.js?v=BUILD';
+import { comparisonFigure, comparisonHelp, mixWords, scoreModel } from './score.js?v=BUILD';
 import { isCandidate, state } from './state.js?v=BUILD';
 import { given, number, parseTSV } from './tsv.js?v=BUILD';
 import { FILE_NOTES, OUTPUTS, SELECTION_NOTES, badge, pct, percent, scoreText } from './words.js?v=BUILD';
@@ -94,7 +94,7 @@ export function renderMethod() {
     el('p', { text: `The score is a smooth curve of support, fitted to all ${model.counts.trusted} real variants and all ${model.counts.arbitrary.toLocaleString('en')} possible changes at once. Two differences with nearly the same support therefore get nearly the same score. A change that no dataset has seen is a case of its own, with a score of ${scoreText(model.never)}.${mixWords(model)}` }),
     el('p', {}, 'Scores in use: ', el('b', { text: source }), '.'),
     el('p', { class: 'muted' }, 'The score, and the fit it comes from ', hint('How to read this figure', comparisonHelp(model, true))),
-    el('div', { class: 'scroll' }, comparisonChart(null)),
+    comparisonFigure(null),
     el('div', { class: 'scroll' }, el('table', { class: 'data-table' },
       el('caption', { text: 'Points on the curve' }),
       el('thead', {}, el('tr', {}, ...['Support: lowest plausible frequency in the best population', 'Score', 'How well the score is known', 'Possible changes supported at least as well'].map((h) => el('th', { scope: 'col', text: h })))),

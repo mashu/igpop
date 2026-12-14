@@ -348,19 +348,26 @@ on it in the alignment) shows:
   run and how well that score is known, how many of all possible changes
   are supported at least as well, and whether a test showed a frequency of
   1% or more.
-- **What it was compared with**: two plots over one axis of support.
-  The upper one is the score: its curve, a band for its uncertainty and
-  dashed lines at the two limits (2 and 0.1 unless you move the first).
-  The lower one is the fit that the curve comes from. Every real variant
-  of the run is a blue point at 100% (a 1 for the fit; point at it for
-  its rsID and gene) and every possible change a red point at 0% (a 0),
-  each at its support; around those two lines the points are only spread
-  out up and down. The curve of the logistic regression runs from the
-  red points to the blue points: for each support, the share of points
-  that are real
-  variants. Because there are far more possible changes than real
-  variants, the share is shown as it would be if the two groups were
-  equally large; counted as they are, it would stay near 0% everywhere.
+- **What it was compared with**: the fit that the score comes from, as
+  one plot over the axis of support. Every real variant of the run is a
+  blue point at 100% (a 1 for the fit; point at it for its rsID and
+  gene) and every possible change a red point at 0% (a 0), each at its
+  support; around those two lines the points are only spread out up and
+  down. The curve of the logistic regression runs from the red points to
+  the blue points: for each support, the share of points that are real
+  variants, with a band for its uncertainty. Because there are far more
+  possible changes than real variants, the share is shown as it would be
+  if the two groups were equally large; counted as they are, it would
+  stay near 0% everywhere.
+
+  The score is this same curve written as odds, the share divided by the
+  rest: 50% is a score of 1, 91% a score of 10 and 9% a score of 0.1.
+  The switch **Upright axis** above the plot changes only what that axis
+  shows: the share from 0% to 100%, where the curve is an S, or the
+  score on a log scale, where the same curve is nearly straight. Dashed
+  lines mark the two limits of the verdict (2 and 0.1 unless you move
+  the first) in both views.
+
   The curve cannot pass through single points, since a point is either
   the one or the other. What it has to pass through are the open
   circles. A share can only be counted over a group of points, so the
@@ -369,14 +376,13 @@ on it in the alignment) shows:
   there against the share of the possible changes found there. The bar
   across a circle shows its slice, the bar up and down its 95% range,
   and the circle sits at the average support of the points in the slice.
-  Where the circles lie on the curve, the curve fits. Each plot names
-  its axes and has its legend above it. The score
-  is this share written as odds: 50% is a score of 1, 91% a score of 10
-  and 9% a score of 0.1. The difference is
-  marked on both curves. Because the curve has no steps, a difference
-  just below a limit is visibly close to one just above it. The same
-  picture, without a marked difference, is under **Score and checks**.
-  See [The score](score.md).
+  Where the circles lie on the curve, the curve fits.
+
+  The plot names its axes and has its legend above it, and the
+  difference is marked on the curve. Because the curve has no steps, a
+  difference just below a limit is visibly close to one just above it.
+  The same picture, without a marked difference, is under **Score and
+  checks**. See [The score](score.md).
 
 ## The score first, the limit as a setting
 
