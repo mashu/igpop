@@ -79,6 +79,13 @@ const GRID: usize = 49;
 fn grid(k: usize) -> f64 {
     10f64.powf(-6.0 + k as f64 / 8.0)
 }
+/// Cells of support in which the possible changes that were seen are
+/// counted, fine enough to draw each of them where it lies: a hundred per
+/// step of ten, from FLOOR to 1.
+pub const CELLS: usize = 600;
+fn cell(support: f64) -> usize {
+    ((((support.clamp(FLOOR, 1.0).log10() + 6.0) * 100.0) + 1e-9).floor() as usize).min(CELLS - 1)
+}
 
 /// One single-base change that enters a calibration.
 #[derive(Clone, Copy, Debug)]
@@ -145,6 +152,11 @@ pub struct Calibration {
     /// The support of each real variant that was seen, sorted: the points
     /// the curve was drawn through, kept so that they can be shown.
     pub real: Vec<f64>,
+    /// Every possible change that was seen, by its support: in each of
+    /// the `CELLS` cells the number of transitions and of transversions.
+    /// Kept so that the points behind the curve can all be shown; empty
+    /// when the model was read from a file of an earlier version.
+    pub possible: Vec<[u32; 2]>,
 }
 
 impl Calibration {
@@ -272,6 +284,14 @@ impl Calibration {
         }
         for support in &self.real {
             out.push_str(&format!("real\t{support:e}\n"));
+        }
+        for (k, [transitions, transversions]) in self.possible.iter().enumerate() {
+            if transitions + transversions > 0 {
+                out.push_str(&format!(
+                    "possible\t{:e}\t{transitions},{transversions}\n",
+                    10f64.powf(-6.0 + k as f64 / 100.0)
+                ));
+            }
         }
         out
     }
@@ -483,6 +503,10 @@ pub fn calibrate(arbitrary: &[Change], trusted: &[Change]) -> Option<Calibration
     }
     let mut real: Vec<f64> = trusted.iter().map(|c| c.support).filter(|s| *s > 0.0).collect();
     real.sort_by(f64::total_cmp);
+    let mut possible = vec![[0u32; 2]; CELLS];
+    for change in arbitrary.iter().filter(|c| c.support > 0.0) {
+        possible[cell(change.support)][usize::from(!change.transition)] += 1;
+    }
     Some(Calibration {
         never,
         beta,
@@ -491,6 +515,7 @@ pub fn calibrate(arbitrary: &[Change], trusted: &[Change]) -> Option<Calibration
         counts,
         mix,
         real,
+        possible,
     })
 }
 
@@ -548,6 +573,20 @@ pub fn parse(text: &str, label: &str) -> Result<Calibration> {
         .filter(|f| f.first() == Some(&"real") && f.len() >= 2)
         .filter_map(|f| f[1].trim().parse().ok())
         .collect();
+    let mut possible = vec![[0u32; 2]; CELLS];
+    let mut any = false;
+    for f in text
+        .lines()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .filter(|f| f.first() == Some(&"possible") && f.len() >= 3)
+    {
+        let (Ok(lower), Some((transitions, transversions))) = (f[1].trim().parse::<f64>(), f[2].trim().split_once(',')) else {
+            bail!("{label}: a line 'possible' needs a support and two numbers");
+        };
+        // The lower edge of a cell is written rounded: read it from the middle.
+        possible[cell(lower * 10f64.powf(0.005))] = [transitions.trim().parse()?, transversions.trim().parse()?];
+        any = true;
+    }
     Ok(Calibration {
         never,
         beta,
@@ -556,6 +595,7 @@ pub fn parse(text: &str, label: &str) -> Result<Calibration> {
         counts,
         mix,
         real,
+        possible: if any { possible } else { Vec::new() },
     })
 }
 
@@ -746,5 +786,18 @@ mod tests {
         assert_eq!(c.counts.arbitrary, again.counts.arbitrary);
         assert!((c.counts.arbitrary_seen - again.counts.arbitrary_seen).abs() < 1e-6);
         assert!((c.mix.trusted - again.mix.trusted).abs() < 1e-12 && (c.mix.arbitrary - again.mix.arbitrary).abs() < 1e-12);
+        // Every possible change that was seen is counted once, in the
+        // cell of its support, and the counts come back as written.
+        let seen = arbitrary.iter().filter(|c| c.support > 0.0).count() as u32;
+        assert_eq!(c.possible.iter().map(|[a, b]| a + b).sum::<u32>(), seen);
+        assert_eq!(c.possible, again.possible);
+        // A file of an earlier version has no such lines and still reads.
+        let earlier: String = c
+            .format()
+            .lines()
+            .filter(|l| !l.starts_with("possible"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        assert!(parse(&earlier, "test").unwrap().possible.is_empty());
     }
 }

@@ -295,6 +295,7 @@ with `--calibration`.
 | `transitions_trusted`, `transitions_arbitrary` | Share of transitions among the yardstick variants and among the possible changes. A possible transition has the weight first/second, a transversion (1 − first)/(1 − second). |
 | `tail` | 49 rows: a support, and the weighted share of all possible changes supported at least that well (column `chance` is read from these). |
 | `real` | One row per real variant that was seen: its support. The points the curve was drawn through. |
+| `possible` | The possible changes that were seen, counted by support in hundredths of a step of ten: the lowest support of the cell, then the number of transitions and of transversions in it, separated by a comma. Cells without any are left out. With `real`, these are all the points the curve was fitted to; the web app draws each of them. A file written before version 0.28.0 has no such rows and is still read. |
 
 ## `<prefix>.score_levels.tsv`
 

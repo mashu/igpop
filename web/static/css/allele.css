@@ -54,19 +54,11 @@
 .compare .axis-name { font-size: 10.5px; fill: var(--muted); }
 .compare .band { fill: var(--accent); opacity: 0.16; }
 .compare .curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.compare .real { fill: var(--accent); }
-.compare .arbitrary { fill: var(--grey); opacity: 0.75; }
-.compare .count { font-size: 10px; fill: var(--ink); }
 .compare .this { stroke: var(--ink); stroke-width: 1.2; }
 .compare .this-dot { fill: var(--ink); stroke: var(--surface, #fff); stroke-width: 2; }
 .compare .this-label { font-size: 11px; font-weight: 700; fill: var(--ink); }
 .compare .plot-title { font-size: 11px; font-weight: 700; fill: var(--ink); }
-.compare-key { margin: 0.2rem 0; }
 .compare .one-percent { stroke: var(--confirm); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.swatch.real { background: var(--accent); }
-.swatch.line-score { background: var(--accent); height: 2px; width: 1rem; vertical-align: 0.25rem; border-radius: 0; }
-.swatch.band-score { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.swatch.this-mark { background: var(--ink); width: 2px; border-radius: 0; }
 
 /* ---- The whole sequence in people ---- */
 .hap-chart { margin: 0.8rem 0 0.4rem; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 10px; max-width: 46rem; }
@@ -78,3 +70,19 @@
 .bars td:nth-child(2) { width: 55%; }
 .calibration td:nth-child(2), .calibration td:nth-child(3) { width: 30%; }
 .calibration .bar-fill { max-width: 60%; }
+/* The fit behind the score: every real variant (blue, at 100%) and
+   every possible change (red, at 0%) as a point. */
+.compare { --positive: #2a6fd6; --negative: #cf4a3a; }
+@media (prefers-color-scheme: dark) { .compare { --positive: #6aa5f5; --negative: #ef7f6b; } }
+.compare .possible-dots path { fill: none; stroke: var(--negative); stroke-width: 1.5; stroke-linecap: round; opacity: 0.45; }
+.compare .possible-dots .sheet { fill: transparent; }
+.compare .real-dot { fill: var(--positive); opacity: 0.85; }
+.compare .real-dot:hover { opacity: 1; stroke: var(--ink); stroke-width: 1; }
+.compare .curve-edge { fill: none; stroke: var(--surface, #fff); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.85; }
+.compare .key-name { font-size: 10px; fill: var(--muted); }
+.compare .possible-key { fill: var(--negative); }
+/* The switch for the upright axis of the picture. */
+.view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.5rem 0 0.2rem; font-size: 0.88rem; }
+.view-choice { padding: 0.15rem 0.65rem; font-size: 0.85rem; }
+.view-choice[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.compare .limit-name { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
