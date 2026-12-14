@@ -112,18 +112,23 @@ function possibleChanges(model) {
 /** The share of points that are real variants, counted directly to hold
  *  against the curve: among the points never seen, and in each slice of
  *  half a step of ten of support. Possible changes count as weighted in
- *  the fit. The range is the 95% range (Wilson) of a share of that many
- *  points. Each is { at, from, to, real, possible, share, low, high },
+ *  the fit, and the two groups count the same, as on the axis of the
+ *  picture. The range is the 95% range (Wilson) of a share of that many
+ *  points, put on that axis. Each is { at, from, to, real, possible, share, low, high },
  *  with `at` the mean place of the points (log10 of support; null for
  *  those never seen). Slices without any point are left out. */
 function countedShares(model, changes) {
   const z = 1.96;
+  // A share of the points as they are, as the share it would be if the
+  // real variants were as many as the possible changes.
+  const times = model.counts.arbitrary / Math.max(1, model.counts.trusted);
+  const even = (p) => (p >= 1 ? 1 : (p * times) / (p * times + 1 - p));
   const counted = (real, possible, where) => {
     const n = real + possible;
     const p = real / n;
     const middle = (p + (z * z) / (2 * n)) / (1 + (z * z) / n);
     const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n);
-    return { ...where, real, possible, share: p, low: Math.max(0, middle - half), high: Math.min(1, middle + half) };
+    return { ...where, real, possible, share: even(p), low: even(Math.max(0, middle - half)), high: even(Math.min(1, middle + half)) };
   };
   const slice = (x) => Math.min(11, Math.max(0, Math.floor((x + 6) * 2 + 1e-6)));
   const slices = Array.from({ length: 12 }, () => ({ real: 0, possible: 0, sum: 0 }));
@@ -164,26 +169,25 @@ export function comparisonChart(v) {
   const SCORE = { top: 40, bottom: 170 };
   // The fit: a row of points for each group, and the axis of the fitted
   // share between them.
-  const FIT = { top: 212, bottom: 376 };
+  const FIT = { top: 212, bottom: 398 };
   const ROW1 = { top: FIT.top + 3, bottom: FIT.top + 31 };
-  const AXIS = { top: FIT.top + 40, bottom: FIT.top + 118 };
-  const ROW0 = { top: FIT.top + 124, bottom: FIT.bottom - 3 };
+  const AXIS = { top: FIT.top + 40, bottom: FIT.top + 140 };
+  const ROW0 = { top: FIT.top + 146, bottom: FIT.bottom - 3 };
   const H = FIT.bottom + 38;
   const middle = (slot0 + slot1) / 2;
   const xOf = (s) => (s > 0 ? x0 + ((Math.log10(Math.min(1, Math.max(1e-6, s))) + 6) / 6) * (x1 - x0) : middle);
   const [yLow, yHigh] = [Math.log10(0.002), Math.log10(300)];
   const yOf = (score) => SCORE.bottom - ((Math.log10(Math.min(300, Math.max(0.002, score))) - yLow) / (yHigh - yLow)) * (SCORE.bottom - SCORE.top);
-  // From a score back to what the regression gives: of the points with
-  // this support, the share that are real variants.
-  const overall = model.counts.trusted / model.counts.arbitrary;
-  const shareOf = (score) => (score * overall) / (1 + score * overall);
-  const highest = shareOf(model.interval(1)[1]);
-  const full = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find((edge) => edge >= highest) || 1;
-  const pOf = (share) => AXIS.bottom - (Math.min(full, Math.max(0, share)) / full) * (AXIS.bottom - AXIS.top);
+  // From a score back to a share between 0 and 1: of the points with
+  // this support, the share that are real variants when the two groups
+  // count the same. (Counted as they are, there are so many more
+  // possible changes that the share would stay near 0 everywhere.)
+  const shareOf = (score) => score / (1 + score);
+  const pOf = (share) => AXIS.bottom - Math.min(1, Math.max(0, share)) * (AXIS.bottom - AXIS.top);
   const changes = possibleChanges(model);
   const count = (n) => n.toLocaleString('en');
   const picture = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'compare', role: 'img',
-    'aria-label': `Two plots over the same axis of support. Above, the score as a smooth curve. Below, the fit it comes from: ${count(model.real.length)} real variants and ${count(model.counts.arbitrary)} possible changes as points, and the fitted share of points that are real variants.${v ? ` This difference has a support of ${support > 0 ? percent(support) : 'zero (never seen)'} and a score of ${scoreText(Number(v.score))}.` : ''}` });
+    'aria-label': `Two plots over the same axis of support. Above, the score as a smooth curve. Below, the fit it comes from: ${count(model.real.length)} real variants and ${count(model.counts.arbitrary)} possible changes as points, and a curve that runs from the possible changes at 0% to the real variants at 100%: the fitted share of real variants when both groups count the same.${v ? ` This difference has a support of ${support > 0 ? percent(support) : 'zero (never seen)'} and a score of ${scoreText(Number(v.score))}.` : ''}` });
   const text = (x, y, cls, words, anchor = 'middle') => svg('text', { x, y, class: cls, 'text-anchor': anchor }, words);
   const frame = (plot, title) => {
     picture.append(svg('rect', { x: slot0, y: plot.top, width: slot1 - slot0, height: plot.bottom - plot.top, class: 'panel' }));
@@ -219,7 +223,7 @@ export function comparisonChart(v) {
 
   // 2. The fit. Each point lies at its support; up and down the points
   // of a row are only spread out, so that they hide each other less.
-  frame(FIT, 'The fit behind the score: every point, and the fitted share of points that are real variants');
+  frame(FIT, 'The fit behind the score: every point, and the fitted share of real variants (both groups counting the same)');
   const random = shuffler(20260);
   // Every possible change is one point. They are far too many for a mark
   // each, so they are drawn as a few paths of dots (a line of no length
@@ -249,9 +253,9 @@ export function comparisonChart(v) {
   }
   // Between the rows: the share of points that are real variants, as the
   // regression gives it.
-  for (const share of [0, full]) {
-    picture.append(svg('line', { x1: slot0, x2: x1, y1: pOf(share), y2: pOf(share), class: share ? 'grid' : 'base' }));
-    picture.append(text(slot0 - 5, pOf(share) + 3, 'tick', `${Number((100 * share).toPrecision(1))}%`, 'end'));
+  for (const share of [0, 0.5, 1]) {
+    picture.append(svg('line', { x1: slot0, x2: x1, y1: pOf(share), y2: pOf(share), class: 'grid' }));
+    picture.append(text(slot0 - 5, pOf(share) + 3, 'tick', `${100 * share}%`, 'end'));
   }
   fitted((score) => pOf(shareOf(score)));
   // What the curve has to pass through: the share counted directly in
@@ -260,7 +264,7 @@ export function comparisonChart(v) {
     const seen = slice.at !== null;
     const x = seen ? xOf(10 ** slice.at) : middle;
     const mark = svg('g', { class: 'seen' });
-    mark.append(svg('title', {}, `Counted directly: ${count(slice.real)} real ${slice.real === 1 ? 'variant' : 'variants'} and ${count(Math.round(slice.possible))} possible changes (weighted as in the fit) ${seen ? `have a support from ${percent(slice.from)} to ${percent(slice.to)}` : 'have never been seen'}. Of these points ${slice.real ? percent(slice.share) : 'none'} are real variants (95% range ${percent(slice.low)} to ${percent(slice.high)}). The curve gives ${percent(shareOf(model.score(seen ? 10 ** slice.at : 0)))} here.`));
+    mark.append(svg('title', {}, `Counted directly: ${count(slice.real)} of the ${count(model.counts.trusted)} real variants (${percent(slice.real / model.counts.trusted)}) and ${percent(slice.possible / model.counts.arbitrary)} of all possible changes ${seen ? `have a support from ${percent(slice.from)} to ${percent(slice.to)}` : 'have never been seen'}. With both groups counting the same, ${slice.real ? percent(slice.share) : 'none'} of these points are real variants (95% range ${percent(slice.low)} to ${percent(slice.high)}). The curve gives ${percent(shareOf(model.score(seen ? 10 ** slice.at : 0)))} here.`));
     mark.append(svg('line', { x1: x, x2: x, y1: pOf(slice.high), y2: pOf(slice.low), class: 'seen-range' }));
     mark.append(svg('circle', { cx: x, cy: pOf(slice.share), r: 3.4, class: 'seen-dot' }));
     picture.append(mark);
@@ -311,14 +315,14 @@ export function comparisonLegend(v, help = null) {
  *  what the page around the picture already says. */
 export function comparisonHelp(model, brief = false) {
   const each = Math.round(model.counts.arbitrary / Math.max(1, model.counts.trusted));
-  const weighted = !brief && mixWords(model) ? ' In the fit and in the circles a possible transition counts for more than a possible transversion, as said above, so the share is not exactly that of the points you see.' : '';
+  const weighted = mixWords(model) ? ' In the fit and in the circles a possible transition counts for more than a possible transversion, so that both groups have the same mix of the two kinds.' : '';
   return el('span', { class: 'help-text' },
     brief ? null : el('span', { text: model.own
       ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like.${mixWords(model)}`
       : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
-    el('span', { text: `The lower plot is the fit itself. Every real variant is a point in the upper row and every possible change a point in the lower row, each at its support; up and down the points are only spread out so that they hide each other less. Point at a real variant for its name. A logistic regression is fitted to all these points at once. For each support it gives the share of points that are real variants: that is the curve between the two rows.` }),
-    el('span', { text: `The curve cannot pass through the points themselves: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. Each circle is counted directly in a slice of the axis, half a step of ten wide: of the points in the slice, the share that are real variants. Its bar is the 95% range of that share. Where the circles lie on the curve, the curve fits. The share stays low even at the right end because there are about ${each} possible changes for every real variant.${weighted || (mixWords(model) ? ' Possible changes are weighted by kind in the fit and in the circles, so the share is not exactly that of the points you see.' : '')}` }),
-    el('span', { text: `The upper plot is the same curve, turned into the score. The share is written as odds (real variants to possible changes) and divided by the odds overall, ${model.counts.trusted} to ${model.counts.arbitrary.toLocaleString('en')}. A score of 1 therefore means a support as typical of one group as of the other, and a score of 10 one that is ten times more typical of real variants. A change that no dataset has seen is not part of the curve: its score is counted directly, from how many of each group were never seen.` }),
+    el('span', { text: `The lower plot is the fit itself. Every real variant is a point in the upper row (a 1 for the fit) and every possible change a point in the lower row (a 0), each at its support; up and down the points are only spread out so that they hide each other less. Point at a real variant for its name. A logistic regression is fitted to all these points at once. Its curve runs from the lower row to the upper row: at each support it gives the share of points that are real variants. There are about ${each} possible changes for every real variant, so the share is shown as it would be if the two groups were equally large; counted as they are, it would stay near 0% everywhere. At 50% a support is as typical of one group as of the other.` }),
+    el('span', { text: `The curve cannot pass through single points: a point is either a real variant or a possible change, and the curve is a share of points. What it has to pass through are the open circles. Each circle is counted directly in a slice of the axis, half a step of ten wide: the share of the real variants found there, against the share of the possible changes found there. Its bar is the 95% range. Where the circles lie on the curve, the curve fits.${weighted}` }),
+    el('span', { text: `The upper plot is the same curve written as odds: the score is the share divided by the rest. 50% is a score of 1, 91% a score of 10 and 9% a score of 0.1. A change that no dataset has seen is not part of the curve: its score is counted directly, from how many of each group were never seen.` }),
     brief ? null : el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
 }
 
