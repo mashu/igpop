@@ -73,9 +73,56 @@ export function scoreModel() {
   return state.model;
 }
 
+// The real variants and all possible changes by support, in eighths of
+// a step of ten from 0.0001% up: the number of real variants and the
+// (weighted) share of all possible changes in each, and those never seen.
+function spread(model) {
+  const real = Array(48).fill(0);
+  let never = 0;
+  for (const variant of model.real) {
+    if (!(variant.support > 0)) never += 1;
+    else real[Math.min(47, Math.max(0, Math.floor((Math.log10(variant.support) + 6) * 8 + 1e-9)))] += 1;
+  }
+  const all = model.tail.slice(0, 48).map((t, k) => t.share - (model.tail[k + 1] ? model.tail[k + 1].share : 0));
+  while (all.length < 48) all.push(0);
+  return { real, never, all, allNever: 1 - model.seenShare };
+}
+
+/** The score counted directly, to hold against the curve: in each half
+ *  step of ten of support (and among the changes never seen), the share
+ *  of the real variants found there divided by the share of all possible
+ *  changes found there. The range is the 95% range (Wilson) that the
+ *  number of real variants allows; the possible changes are so many that
+ *  their share adds little to it. Each is { support, from, to, real,
+ *  all, ratio, low, high }, with support 0 for the changes never seen. */
+export function observed(model) {
+  const { real, never, all, allNever } = spread(model);
+  const total = Math.max(1, model.real.length);
+  const z = 1.96;
+  const counted = (n, share, where) => {
+    const p = n / total;
+    const middle = (p + (z * z) / (2 * total)) / (1 + (z * z) / total);
+    const half = (z * Math.sqrt((p * (1 - p)) / total + (z * z) / (4 * total * total))) / (1 + (z * z) / total);
+    return { ...where, real: n, all: share, ratio: p / share, low: Math.max(0, middle - half) / share, high: (middle + half) / share };
+  };
+  const points = [];
+  if (allNever > 0) points.push(counted(never, allNever, { support: 0, from: 0, to: 0 }));
+  for (let first = 0; first < 48; first += 4) {
+    const cells = [0, 1, 2, 3].map((k) => first + k);
+    const share = cells.reduce((sum, k) => sum + all[k], 0);
+    if (!(share > 0)) continue;
+    // Where in the window the possible changes lie, on the axis of support.
+    const at = cells.reduce((sum, k) => sum + all[k] * (-6 + (k + 0.5) / 8), 0) / share;
+    points.push(counted(cells.reduce((sum, k) => sum + real[k], 0), share, { support: 10 ** at, from: 10 ** (-6 + first / 8), to: 10 ** (-6 + (first + 4) / 8) }));
+  }
+  return points;
+}
+
 /** A picture of what a difference was compared with. On one axis of
  *  support: the score curve with its uncertainty and the two limits, the
- *  real variants as dots, and all possible changes as bars. `v` marks one
+ *  score counted directly as circles to hold against it, the real
+ *  variants as marks along its foot, and how the real variants and all
+ *  possible changes spread over support as bars. `v` marks one
  *  difference; without it the picture shows the curve alone. */
 export function comparisonChart(v) {
   const model = scoreModel();
@@ -123,6 +170,28 @@ export function comparisonChart(v) {
   picture.append(svg('polygon', { points: band.join(' '), class: 'band' }));
   picture.append(svg('polyline', { points: samples.map((s) => `${xOf(s).toFixed(1)},${yOf(model.score(s)).toFixed(1)}`).join(' '), class: 'curve' }));
   picture.append(svg('line', { x1: slot0 + 8, x2: slot1 - 8, y1: yOf(model.never), y2: yOf(model.never), class: 'curve' }));
+  // The real variants, one mark each along the foot of the plot: where
+  // the curve rests on many examples and where on few.
+  for (const variant of model.real) {
+    if (!(variant.support > 0)) continue;
+    const mark = svg('line', { x1: xOf(variant.support), x2: xOf(variant.support), y1: SCORE.bottom - 7, y2: SCORE.bottom - 1, class: 'rug' });
+    mark.append(svg('title', {}, `${variant.label}: support ${percent(variant.support)}`));
+    picture.append(mark);
+  }
+  // How well the curve fits: the score counted directly, with its range.
+  // A window without a real variant has a mark at the foot and only an
+  // upper end.
+  for (const point of observed(model)) {
+    const x = point.support > 0 ? xOf(point.support) : (slot0 + slot1) / 2;
+    const where = point.support > 0 ? `a support from ${percent(point.from)} to ${percent(point.to)}` : 'never been seen';
+    const group = svg('g', { class: 'seen' });
+    group.append(svg('title', {}, `Counted directly: ${point.real} of ${model.real.length} real variants and ${pct(point.all)} of all possible changes have ${where}. That is a ratio of ${scoreText(point.ratio)} (95% range ${scoreText(point.low)} to ${scoreText(point.high)}); the curve gives ${scoreText(model.score(point.support))}.`));
+    group.append(svg('line', { x1: x, x2: x, y1: yOf(point.high), y2: point.real ? yOf(point.low) : SCORE.bottom, class: 'seen-range' }));
+    group.append(point.real
+      ? svg('circle', { cx: x, cy: yOf(point.ratio), r: 3.4, class: 'seen-dot' })
+      : svg('path', { d: `M${x - 4},${SCORE.bottom - 7}h8l-4,6z`, class: 'seen-dot' }));
+    picture.append(group);
+  }
 
   // 2 and 3. How the two groups spread over support: the share of the
   // group in each eighth of a step of ten, and the share never seen.
@@ -147,17 +216,10 @@ export function comparisonChart(v) {
     picture.append(text((slot0 + slot1) / 2, plot.bottom - height - 3, 'count', never > 0 ? pct(never) : 'none'));
     picture.append(svg('line', { x1: slot0, x2: x1, y1: plot.bottom, y2: plot.bottom, class: 'base' }));
   };
-  const realShares = Array(48).fill(0);
-  let realNever = 0;
-  for (const variant of model.real) {
-    if (!(variant.support > 0)) realNever += 1;
-    else realShares[Math.min(47, Math.max(0, Math.floor((Math.log10(variant.support) + 6) * 8 + 1e-9)))] += 1;
-  }
+  const { real: realCounts, never: realNever, all: allShares, allNever } = spread(model);
   const reals = Math.max(1, model.real.length);
-  histogram(REAL, `Real variants (${model.real.length.toLocaleString('en')})`, realShares.map((n) => n / reals), realNever / reals, 'real', 'the real variants');
-  const allShares = model.tail.slice(0, 48).map((t, k) => t.share - (model.tail[k + 1] ? model.tail[k + 1].share : 0));
-  while (allShares.length < 48) allShares.push(0);
-  histogram(ALL, `All possible changes (${model.counts.arbitrary.toLocaleString('en')}, weighted by kind)`, allShares, 1 - model.seenShare, 'arbitrary', 'all possible changes');
+  histogram(REAL, `Real variants (${model.real.length.toLocaleString('en')})`, realCounts.map((n) => n / reals), realNever / reals, 'real', 'the real variants');
+  histogram(ALL, `All possible changes (${model.counts.arbitrary.toLocaleString('en')}, weighted by kind)`, allShares, allNever, 'arbitrary', 'all possible changes');
 
   // The axis they share.
   for (let decade = -5; decade <= 0; decade += 1) {
@@ -184,14 +246,28 @@ export function mixWords(model) {
   return ` One thing is set right first. ${pct(arbitrary)} of all possible changes are transitions (A with G, C with T), but ${pct(trusted)} of the real variants are, and a transition is more often a variant that people carry. The possible changes are therefore weighted so that transitions are as frequent among them as among the real variants: an error then gets no less credit than a real variant for being a transition.`;
 }
 
-function comparisonLegend(v) {
+export function comparisonLegend(v, help = null) {
   return el('p', { class: 'legend compare-key' },
     el('span', { class: 'key' }, el('i', { class: 'swatch line-score' }), ' score'),
     el('span', { class: 'key' }, el('i', { class: 'swatch band-score' }), ' its 95% range'),
+    el('span', { class: 'key' }, el('i', { class: 'swatch seen-mark' }), ' counted directly'),
     el('span', { class: 'key' }, el('i', { class: 'swatch real' }), ' real variants'),
     el('span', { class: 'key' }, el('i', { class: 'swatch' }), ' all possible changes'),
     el('span', { class: 'key' }, el('i', { class: 'line' }), ' 1%'),
-    v ? el('span', { class: 'key' }, el('i', { class: 'swatch this-mark' }), ' this difference') : null);
+    v ? el('span', { class: 'key' }, el('i', { class: 'swatch this-mark' }), ' this difference') : null,
+    help ? hint('How to read this figure', help) : null);
+}
+
+/** How to read the picture, for the "?" beside it. `brief` leaves out
+ *  what the page around the picture already says. */
+export function comparisonHelp(model, brief = false) {
+  return el('span', { class: 'help-text' },
+    brief ? null : el('span', { text: model.own
+      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like. The line is the score: how much more typical a support is of real variants than of possible changes. It is fitted to all of them at once, so it has no steps.${mixWords(model)}`
+      : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
+    el('span', { text: 'The open circles show how well the line fits. Each is the score counted directly in half a step of ten of support: the share of the real variants found there, divided by the share of all possible changes found there. Its bar is the 95% range that the number of real variants there allows; it takes the variants as independent, so it is somewhat too narrow. Circles that lie on the line, or whose bars reach it, mean that the line fits. A triangle at the foot stands where no real variant was found, with the highest ratio that is still plausible. The short marks along the foot are the real variants, one each.' }),
+    el('span', { text: 'The three plots share the axis of support. The upper one is the score; the two below show how the real variants and all possible changes spread over support, each as a share of its own group.' }),
+    brief ? null : el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
 }
 
 /** The part of the evidence panel that shows what a single-base difference
@@ -206,14 +282,8 @@ export function comparison(v) {
     : score > 1 ? 'That speaks for a real variant, the more so the higher the score, but is not strong evidence by itself. "Inconclusive" means exactly that, not "ruled out".'
       : score > 0.1 ? 'That speaks mildly against a real variant without ruling it out.'
         : 'That is what an arbitrary change looks like: the difference needs confirmation from other data.';
-  const help = el('span', { class: 'help-text' },
-    el('span', { text: model.own
-      ? `The real variants are the ${model.real.length} distinct single-base variants of the ${model.alleles} alleles (${plural(model.genes, 'gene')}) that this run accepts as real, namely the database alleles and the candidates whose whole sequence was found on several phased chromosomes. All possible changes are the ${model.counts.arbitrary.toLocaleString('en')} single-base changes that are possible in the genes of the run, which is what an arbitrary error looks like. The line is the score: how much more typical a support is of real variants than of possible changes. It is fitted to all of them at once, so it has no steps.${mixWords(model)}`
-      : `The scores of this run come from igpop's built-in curve, because the run has too few established alleles to make its own. The curve was made from ${model.counts.trusted} real variants and ${model.counts.arbitrary.toLocaleString('en')} possible changes in human IGHV genes.` }),
-    el('span', { text: 'The three plots share the axis of support. The upper one is the score; the two below show how the real variants and all possible changes spread over support, each as a share of its own group.' }),
-    el('span', { text: `The limits for the verdict (${state.limit} for "supported", which you can move above the list of alleles, and 0.1 for "needs confirmation") are conventions, not measurements. Where likelihood ratios are used, 1 to 3 is usually read as weak, 3 to 10 as positive and 10 or more as strong evidence. Because the score is smooth, a difference just below a limit is nearly as well supported as one just above it: read the number, not only the verdict.` }));
   return el('div', { class: 'evidence-part' },
-    el('h4', {}, 'Score against support ', hint('How to read this figure', help)),
+    el('h4', {}, 'Score against support ', hint('How to read this figure', comparisonHelp(model))),
     el('p', {}, `Score ${scoreText(score)} (95% range ${scoreText(low)} to ${scoreText(high)}). ${reading}`),
     comparisonLegend(v),
     el('div', { class: 'scroll' }, comparisonChart(v)),

@@ -350,11 +350,21 @@ on it in the alignment) shows:
   1% or more.
 - **What it was compared with**: a picture on one axis of support. The
   line is the score, with a band for its uncertainty and dashed lines at
-  the two limits (2 and 0.1 unless you move the first). Below it, every real variant of the run is
-  a dot (point at it for its rsID and gene) and all possible changes are
-  bars. The difference is marked on the line. Because the line has no
-  steps, a difference just below a limit is visibly close to one just
-  above it. See [The score](score.md).
+  the two limits (2 and 0.1 unless you move the first). Open circles
+  show how well the line fits: each is the score counted directly in
+  half a step of ten of support (the share of the real variants found
+  there, divided by the share of all possible changes found there),
+  with a bar for its 95% range; a triangle at the foot stands where no
+  real variant was found. Circles on the line mean that the line fits.
+  The grouping serves only this check: the line itself is fitted to
+  every variant. Short marks along the foot are the real variants, one
+  each (point at one for its rsID and gene), so you see where the line
+  rests on many examples and where on few. Below, bars show how the
+  real variants and all possible changes spread over support. The
+  difference is marked on the line. Because the line has no steps, a
+  difference just below a limit is visibly close to one just above it.
+  The same picture, without a marked difference, is under **Score and
+  checks**. See [The score](score.md).
 
 ## The score first, the limit as a setting
 

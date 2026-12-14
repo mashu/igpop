@@ -78,3 +78,9 @@
 .bars td:nth-child(2) { width: 55%; }
 .calibration td:nth-child(2), .calibration td:nth-child(3) { width: 30%; }
 .calibration .bar-fill { max-width: 60%; }
+/* The score counted directly, held against the curve, and the real
+   variants along the foot of the plot. */
+.compare .rug { stroke: var(--accent); stroke-width: 1; opacity: 0.55; }
+.compare .seen-range { stroke: var(--ink); stroke-width: 1.1; opacity: 0.8; }
+.compare .seen-dot { fill: var(--surface, #fff); stroke: var(--ink); stroke-width: 1.4; }
+.swatch.seen-mark { background: var(--surface, #fff); border: 1.5px solid var(--ink); border-radius: 50%; width: 0.6rem; height: 0.6rem; }
