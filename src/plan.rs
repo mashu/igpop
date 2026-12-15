@@ -24,12 +24,16 @@ impl Plan {
     /// The plan, and the alias table of the run.
     pub fn new(config: &Config) -> Result<(Self, HashMap<String, String>)> {
         let main_build = io::normalise_build(&config.build);
+        let names: Vec<String> = io::fasta_records(&config.alleles.content)
+            .into_iter()
+            .map(|(name, _)| locus::gene_of(name).to_string())
+            .collect();
         let (all_coords, coords_label) = match &config.coords {
             Some(text) => (io::parse_coords(&text.content, &text.name)?, format!("`{}`", text.name)),
-            None => (
-                io::parse_coords(catalogue::COORDINATES, "built-in coordinates")?,
-                "built-in human IGH table".to_string(),
-            ),
+            None => {
+                let (list, label) = catalogue::builtin(&names.iter().map(String::as_str).collect::<Vec<_>>());
+                (io::parse_coords(&list, "built-in coordinates")?, label)
+            }
         };
         let on_main: HashSet<&str> = all_coords
             .iter()
@@ -52,11 +56,22 @@ impl Plan {
                 elsewhere.insert(c.gene.clone(), c.build.clone());
             }
         }
-        let aliases = match &config.aliases {
+        let mut aliases = match &config.aliases {
             Some(text) => locus::parse_aliases(&text.content, &text.name)?,
             None if config.coords.is_none() => locus::parse_aliases(catalogue::ALIASES, "built-in aliases")?,
             None => HashMap::new(),
         };
+        // A gene written with or without `/` (TRAV14/DV4, TRAV14DV4) is the
+        // same gene: a name the list lacks goes to the gene it spells.
+        let listed: HashMap<String, &str> = all_coords.iter().map(|c| (locus::gene_key(&c.gene), c.gene.as_str())).collect();
+        for gene in &names {
+            if aliases.contains_key(gene) || all_coords.iter().any(|c| &c.gene == gene) {
+                continue;
+            }
+            if let Some(listed) = listed.get(&locus::gene_key(gene)) {
+                aliases.insert(gene.clone(), listed.to_string());
+            }
+        }
         let plan = Plan {
             builds,
             all_coords,

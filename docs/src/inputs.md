@@ -9,11 +9,28 @@ contain IMGT gap dots (removed) and `N` (never reported as a variant).
 
 ## Coordinates (`--coords`)
 
-Optional for human IGH: without `--coords`, igpop uses the shipped table
-`data/coordinates.tsv` and the aliases in `data/gene_aliases.tsv`.
+Where each gene lies. There are three ways to say it:
+
+- **The built-in lists** (the default). igpop takes the list of every
+  locus your gene names point to, by their first three letters: IGH, IGK,
+  IGL, TRA and TRD (one locus, TRA/TRD), TRB, TRG. For IGH this is the
+  curated table `data/coordinates.tsv` with the aliases in
+  `data/gene_aliases.tsv`, as always; for the other loci it is GENCODE
+  (below). A list can also be named: `--coords TRB`, or several,
+  `--coords IGK,IGL`. `igpop genes TRB` prints it, to look at or to edit.
+- **Your own table**, the format below: `--coords my_genes.tsv`.
+- **A search by sequence**: `--coords search`. Each gene is looked for in
+  the locus its name points to (see below).
+
+A gene name written with or without `/` is the same gene: the IMGT names
+`TRAV14/DV4` and `IGHV1/OR15-1` match the HGNC names `TRAV14DV4` and
+`IGHV1OR15-1`, in a list or in your file.
+
+### The table
 
 A tab-separated table that says where each gene lies, six columns; lines
 starting with `#` and a header line starting with `gene` are ignored.
+Further columns are ignored too.
 
 | Column | Meaning |
 |---|---|
@@ -37,6 +54,54 @@ and `IGHV3-23D`). igpop treats them as one locus and says so in the
 | `coordinates.tsv` | Human IGH loci: 123 on GRCh38 (110 lifted from the IgSNPer GRCh37 coordinates, 12 native, IGHV4-38-2 on an unplaced scaffold) and 5 rows on GRCh37, used for the genes GRCh38 lacks. |
 | `lift_report.tsv` | Evidence for every lift (see below). |
 | `gene_aliases.tsv` | IGHV4-4 allele-to-locus assignments from IgSNPer. |
+| `genes_gencode.tsv` | Every IG and TR gene of GENCODE on the chromosomes of GRCh38 (release 50) and GRCh37 (release 19): the six columns of a gene list, then `locus`, `kind` (V, D, J, C) and `orphon` (`yes` for a copy outside its locus). The built-in lists of IGK, IGL, TRA/TRD, TRB and TRG are its rows without orphons; an orphon is added when your file names it. |
+| `loci.tsv` | The span of each receptor locus on each build, from its first to its last GENCODE gene with 20 kb on each side: where the search looks. |
+| `chromosomes.tsv` | Length and centromere of each chromosome, for the picture of the genome in the web app. |
+| `make_presets.py` | Makes the last three from the GENCODE tables at UCSC; the sources are named at its top. |
+
+In the GENCODE lists a V gene is the exon that holds its V region (the
+leader exon is left out); its first bases are the end of the leader, which
+does no harm, because an allele is aligned end to end while the reference
+may overhang on both sides. A constant gene has one row per exon, named
+`TRBC1_ex1`, `TRBC1_ex2` and so on. GENCODE leaves out a few genes, among
+them the pseudogenes TRGV5P, TRGV6 and TRGV7, and on GRCh37 part of the
+TRB locus (TRBD1, the TRBJ1 genes, TRBC1 and some V genes); the search
+finds such genes, and you can add them to your own list.
+
+### Finding genes by sequence
+
+With `--coords search`, every gene is looked for in the receptor locus its
+name points to (in all six loci for a name that points to none), on both
+strands; the locus is read from the reference once. Long sequences are
+found from the 12-base words they share with the locus, sequences of up to
+64 bases (D and J genes, short exons) by comparing them with every
+position, so no match of a short gene is missed. At each place the gene
+takes the allele that fits it best, and the differences of that allele
+(substituted, inserted and deleted bases) are the differences of the place.
+Then, gene by gene:
+
+| Outcome | When | What happens |
+|---|---|---|
+| `placed` | One place fits clearly best: no other place is within 2% of the gene's length (at least one difference) of it. | The gene goes there. |
+| `choose` | Two to eight places are within that reach of the best: a duplicated gene such as IGHV1-69 and IGHV1-69D, or two copies that differ at a few bases. | You choose. |
+| `ask` | A match as good as the best one is expected at least 0.05 times by chance in the searched sequence (short D genes), or more than eight places are within reach. | You give the place. |
+| `not_found` | Nothing within a quarter of the gene's bases, or the closest place differs at more than 5% of them, more than alleles of one gene usually do: the gene is probably missing from this build. | You may give a place; the closest ones are listed. |
+
+How many chance matches to expect is worked out for a random sequence: the
+number of positions searched (both strands) times the chance that a
+random stretch of the gene's length has at most the best match's number of
+substitutions. For an 11-base D gene in the IGH locus about 0.6 exact
+matches are expected, so its place cannot be told from its sequence; for a
+17-base one about 0.0002.
+
+The search writes two files: `<prefix>.gene_search.tsv`, one row per
+gene with its outcome, the places within reach (with the GENCODE gene at
+each, where there is one) and the reason; and `<prefix>.found_genes.tsv`,
+a gene list of the placed genes, followed by the other genes and their
+places as comment lines. Remove the `#` from the place you choose (or
+write one) and run again with `--coords <prefix>.found_genes.tsv`. The
+genes the search placed are judged in the same run; the others are
+`not_placed` until you choose.
 
 `lift_report.tsv` records how each GRCh37 locus was placed on GRCh38: the
 gene with 1 kb of flank on each side was searched in the GRCh38 IGH region

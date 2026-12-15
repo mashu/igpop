@@ -43,7 +43,7 @@ The headings are those of `igpop variants --help`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--alleles` | required | Your alleles, as a FASTA file. Each sequence is named after its gene: the gene is the text before `*`. |
-| `--coords` | human IGH, built in | Positions of the genes, see [Input files](inputs.md). Needed for any other locus. |
+| `--coords` | the built-in lists of the loci your gene names point to | Positions of the genes: a file, a built-in list by its locus (`IGH`, `IGK`, `IGL`, `TRA`, `TRD`, `TRB`, `TRG`; several with commas), or `search` to find the genes by sequence. See [Input files](inputs.md). |
 | `--build` | `38` | Reference genome: `38`/`GRCh38`/`hg38` or `37`/`GRCh37`/`hg19`. Genes are placed on it if it has them. |
 | `--gene-aliases` | built-in table (with the built-in positions) | `allele<TAB>gene` table for alleles that belong to a gene other than the one in their name. |
 
@@ -143,3 +143,17 @@ given with `--reference`, `--vcf`, `--gnomad`, `--dbsnp` and `--phased-vcf`
 belong to `--build`; the other build uses its defaults. `--no-gnomad`,
 `--no-dbsnp` and `--no-haplotypes` apply to both. `--single-build` keeps
 the run to `--build`.
+
+## `igpop genes`
+
+Prints the built-in gene list of one or more loci, both builds, as a gene
+list you can edit and give back with `--coords`:
+
+```bash
+igpop genes TRB > trb.tsv
+igpop genes IGK IGL > light_chains.tsv
+igpop genes all > every_locus.tsv
+```
+
+IGH is the curated human table; IGK, IGL, TRA/TRD (`TRA` or `TRD`), TRB and
+TRG come from GENCODE ([Input files](inputs.md)).

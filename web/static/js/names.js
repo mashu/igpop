@@ -4,17 +4,29 @@
 import { $ } from './dom.js?v=BUILD';
 import { post } from './engine.js?v=BUILD';
 
-// The gene list and the names of this browser. `rows` is the user's own
-// gene list (null = the built-in one); `mapping` says what to do with a
-// gene name the list does not have: another gene's name, 'sequence' (find
-// the gene by sequence) or 'skip' (leave its alleles out).
-export const names = { builtin: { coords: '', aliases: '' }, rows: null, mapping: {}, renames: {}, open: new Set(), pending: null, alleles: [], genes: [], asked: 0 };
+// The gene list and the names of this browser. `rows` is the gene list in
+// use (null = the built-in one); `source` says where it came from:
+// 'builtin', 'own' (loaded or edited by the user) or 'search' (found by
+// sequence); `origin` says how each gene of a found list got its place:
+// 'found' or 'chosen' (by the user). `found` is the last search, `chosen`
+// the places picked for the genes it could not place. `mapping` says what
+// to do with a gene name the list does not have: another gene's name,
+// 'sequence' (find the gene by sequence) or 'skip' (leave its alleles
+// out). `tables` holds the tables of the analysis module: GENCODE genes,
+// loci, chromosomes and the built-in lists.
+export const names = {
+  builtin: { coords: '', aliases: '', label: '' }, rows: null, source: 'builtin', origin: {}, found: null, chosen: {}, tables: null,
+  mapping: {}, renames: {}, open: new Set(), pending: null, alleles: [], genes: [], asked: 0,
+};
 
 const KEPT = 'igpop-gene-names';
 try {
   const kept = JSON.parse(localStorage.getItem(KEPT) || '{}');
   if (Array.isArray(kept.rows)) names.rows = kept.rows;
   if (kept.mapping && typeof kept.mapping === 'object') names.mapping = kept.mapping;
+  // A list found by sequence belongs to the file it was found for, which
+  // is gone after a reload: it is kept as the user's own list.
+  names.source = names.rows ? 'own' : 'builtin';
 } catch { /* nothing kept, or storage is off */ }
 
 export function keepNames() {

@@ -1,0 +1,71 @@
+/* Where the genes lie: the source of the gene list, the search by
+   sequence, and the genome picture. */
+.gene-where { margin: 0.4rem 0 1rem; }
+.gene-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; margin-bottom: 0.8rem; }
+.source-option { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.7rem; background: var(--surface); display: flex; flex-direction: column; gap: 0.35rem; }
+.source-option.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.source-option > label { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+.source-option input[type=radio] { margin-top: 0.25rem; accent-color: var(--accent); }
+.source-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.source-text small { font-size: 0.82rem; line-height: 1.35; }
+.source-extra { padding-left: 1.5rem; font-size: 0.82rem; }
+
+.found { margin: 0 0 0.9rem; }
+.found-busy { border: 1px dashed var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.found-log { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--muted); white-space: pre-wrap; }
+.found-tallies { margin: 0 0 0.4rem; }
+.found-tally { margin-right: 0.9rem; }
+.found-tally.o-placed b { color: var(--supported); }
+.found-tally.o-choose b, .found-tally.o-ask b { color: var(--inconclusive); }
+.found-tally.o-not_found b { color: var(--confirm); }
+.found-ask { margin: 0 0 0.5rem; font-size: 0.92rem; }
+.found-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.found-table th, .found-table td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-top: 1px solid var(--line); }
+.found-table thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.found-table tbody th small { display: block; font-weight: 400; }
+.found-table tr.done th { color: var(--muted); }
+.found-outcome { font-size: 0.8rem; padding: 0.05rem 0.45rem; border-radius: 999px; white-space: nowrap; background: color-mix(in srgb, var(--inconclusive) var(--tint), transparent); color: var(--inconclusive); }
+.found-outcome.o-not_found { background: color-mix(in srgb, var(--confirm) var(--tint), transparent); color: var(--confirm); }
+tr.done .found-outcome { background: color-mix(in srgb, var(--accent) var(--tint), transparent); color: var(--accent); }
+.place-picker { display: flex; flex-direction: column; gap: 0.15rem; }
+.place-option { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: baseline; cursor: pointer; }
+.place-option input { accent-color: var(--accent); }
+.place-where { font-family: var(--mono); font-size: 0.82rem; }
+.place-known { font-size: 0.8rem; color: var(--muted); }
+.place-known.same { color: var(--supported); font-weight: 600; }
+.place-own { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin-top: 0.2rem; font-size: 0.82rem; }
+.place-own input[type=text] { font-family: var(--mono); font-size: 0.8rem; }
+
+.genome-figure { margin: 0; }
+.genome { width: 100%; max-width: 760px; height: auto; display: block; }
+.genome .arm { fill: color-mix(in srgb, var(--ink) 12%, transparent); stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 0.6; }
+.genome .chr-name { font-size: 9px; fill: var(--muted); }
+.genome .locus { cursor: pointer; }
+.genome .locus .band { fill: color-mix(in srgb, var(--grey) 55%, transparent); }
+.genome .locus .locus-lead { stroke: var(--grey); stroke-width: 0.8; }
+.genome .locus .locus-name { font-size: 9.5px; fill: var(--muted); }
+.genome .locus.used .band { fill: var(--accent); }
+.genome .locus.used .locus-name { fill: var(--ink); font-weight: 600; }
+.genome .locus.on .band { stroke: var(--ink); stroke-width: 1.4; }
+.genome .locus.on .locus-name { text-decoration: underline; }
+.genome .locus:focus-visible { outline: none; }
+.genome .locus:focus-visible .band { stroke: var(--accent); stroke-width: 2; }
+.genome-caption { font-size: 0.9rem; margin: 0.4rem 0 0.1rem; }
+.genome-key { margin: 0.2rem 0 0.1rem; }
+.locus-view { width: 100%; min-width: 560px; max-width: 760px; height: auto; display: block; }
+.locus-view .axis { stroke: var(--muted); stroke-width: 0.8; }
+.locus-view .tick { font-size: 9px; fill: var(--muted); }
+.locus-view .row-name { font-size: 9.5px; fill: var(--muted); }
+.locus-view .gene.other { stroke: color-mix(in srgb, var(--grey) 45%, transparent); stroke-width: 1; }
+.locus-view .gene .gmark { stroke-width: 1.6; }
+.locus-view .gene.list line { stroke: var(--neutral); }
+.locus-view .gene.found line { stroke: var(--supported); }
+.locus-view .gene.chosen line { stroke: var(--accent); stroke-width: 2.2; }
+.locus-view .gene.open rect { fill: none; stroke: var(--inconclusive); stroke-width: 1.3; }
+.locus-view .gene:hover .gmark { stroke-width: 3; }
+.swatch.g-list { background: var(--neutral); width: 3px; border-radius: 0; }
+.swatch.g-found { background: var(--supported); width: 3px; border-radius: 0; }
+.swatch.g-chosen { background: var(--accent); width: 3px; border-radius: 0; }
+.swatch.g-open { background: transparent; border: 1.5px solid var(--inconclusive); width: 5px; border-radius: 2px; }
+.swatch.g-other { background: color-mix(in srgb, var(--grey) 45%, transparent); width: 2px; border-radius: 0; }
+.place-picker > .link { align-self: flex-start; margin-top: 0.15rem; }

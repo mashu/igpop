@@ -27,6 +27,7 @@ dependencies.
 | Transport | `net`, `io`, `tabix`, `fetch` | FASTA and coordinate files; reading a region of an indexed file, from disk or over HTTP. |
 | Datasets | `population` (`layout`, `dbsnp`), `hap`, `catalogue` | What a dataset is, how each file format is read, which datasets exist for which genome build. |
 | The four steps | `locus`, `evidence`, `assess` (`haplotype`, `calibration`, `variant`, `allele`), `tables`, `report` | The method. |
+| Before a run | `search` | Where genes lie when no list says it: found by sequence in the receptor loci, with the places it cannot decide left to the user. |
 | A run | `plan`, `run` | What a run will read; the order of the steps. |
 | Programs | `src/main.rs`, `web/` | Options, files, threads, the browser. |
 

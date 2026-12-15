@@ -9,8 +9,9 @@
 Are the nucleotide differences that define a germline allele seen in human
 populations, and how often?
 
-igpop aligns each allele (IGH out of the box; IGK, IGL and TR with your own
-coordinates) to the locus of its gene, calls its differences from the
+igpop aligns each allele (human IGH, IGK, IGL, TRA/TRD, TRB and TRG out of
+the box, from built-in gene lists or found by sequence; any locus with your
+own coordinates) to the locus of its gene, calls its differences from the
 reference genome, and judges each against 1000 Genomes 30x, gnomAD, the
 datasets relayed by dbSNP, and further populations (ALFA, GenomeAsia,
 Japanese ToMMo, Chinese WBBC). The alleles of a gene are judged together:

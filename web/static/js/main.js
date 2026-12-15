@@ -15,7 +15,7 @@
 //   limit, report, pages the verdict limit; the other tabs of the results
 //   results              the results page
 //   kept, analyses       results kept in the browser between visits
-//   name-editor, gene-list, check    the page before a run
+//   name-editor, genome, locate, gene-list, check    the page before a run
 //   files                files given to the page
 //   main                 this file: wiring
 
@@ -25,6 +25,7 @@ import { $, wireTabs } from './dom.js?v=BUILD';
 import { listen, startWorker } from './engine.js?v=BUILD';
 import { handleFiles, loadExample } from './files.js?v=BUILD';
 import { renderGeneList, wireGeneList } from './gene-list.js?v=BUILD';
+import { locateFailed, locateLog, located } from './locate.js?v=BUILD';
 import { wireLimit } from './limit.js?v=BUILD';
 import { wireNameEditor } from './name-editor.js?v=BUILD';
 import { names } from './names.js?v=BUILD';
@@ -67,9 +68,13 @@ listen('ready', (message) => {
     return;
   }
   $('version').textContent = `igpop ${message.version}`;
-  names.builtin = { coords: message.geneList, aliases: message.aliases };
+  names.builtin = { coords: message.geneList, aliases: message.aliases, label: '' };
+  names.tables = message.tables || null;
   renderGeneList();
 });
+listen('located', located);
+listen('locate-log', locateLog);
+listen('locate-failed', locateFailed);
 listen('checked', (message) => message.id === names.asked && renderCheck(message.genes));
 listen('check-failed', (message) => message.id === names.asked && checkFailed(message.message));
 listen('*', (message) => 'stored' in message && showStored(message.stored, message.reading));

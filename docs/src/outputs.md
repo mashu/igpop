@@ -280,6 +280,27 @@ the direction of the gene, with `-` where a row has no base.
   that lie before the first base of their rows. For an allele of a gene
   the list does not have, the first row is `-` throughout.
 
+## `<prefix>.gene_search.tsv` and `<prefix>.found_genes.tsv`
+
+Written only with `--coords search` ([Input files](inputs.md)).
+`gene_search.tsv` has one row per gene:
+
+| Column | Meaning |
+|---|---|
+| `gene` | The gene, from the allele names. |
+| `alleles`, `length` | Its distinct sequences, and the length of the first. |
+| `outcome` | `placed`, `choose`, `ask` or `not_found`. |
+| `searched` | The loci that were searched. |
+| `best_differences` | Differences at the best place, of the allele that fits it best. |
+| `places_within_reach` | Places within 2% of the length of the best. |
+| `expected_by_chance` | How many matches as good as the best a random sequence would have in the searched loci. |
+| `places` | The places within reach (at most eight): position, strand, differences, and the GENCODE gene there. |
+| `why` | The outcome in words. |
+
+`found_genes.tsv` is a gene list of the placed genes, followed by the
+other genes as comment lines, one per place; uncomment the place you
+choose and give the file back with `--coords`.
+
 ## `<prefix>.score_model.tsv`
 
 The curve behind the score, as `key`, `value` rows. Pass it to a later run
