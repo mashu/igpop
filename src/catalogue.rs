@@ -9,6 +9,97 @@ use crate::population::{Dataset, Layout, ALFA_GROUPS, GENOME_ASIA_GROUPS, GNOMAD
 pub const COORDINATES: &str = include_str!("../data/coordinates.tsv");
 pub const ALIASES: &str = include_str!("../data/gene_aliases.tsv");
 
+/// The IG and TR genes of GENCODE (GRCh38: release 50; GRCh37: release
+/// 19) in the columns of a gene list and three more (locus, kind,
+/// orphon); the span of each receptor locus; the length and centromere
+/// of each chromosome. All three are made by `data/make_presets.py`.
+pub const GENCODE_GENES: &str = include_str!("../data/genes_gencode.tsv");
+pub const LOCI: &str = include_str!("../data/loci.tsv");
+pub const CHROMOSOMES: &str = include_str!("../data/chromosomes.tsv");
+
+/// The receptor loci, in the order they are offered.
+pub const LOCUS_NAMES: [&str; 6] = ["IGH", "IGK", "IGL", "TRA/TRD", "TRB", "TRG"];
+
+/// The locus a gene name points to, by its first three letters.
+pub fn locus_of(gene: &str) -> Option<&'static str> {
+    match gene.get(..3)?.to_ascii_uppercase().as_str() {
+        "IGH" => Some("IGH"),
+        "IGK" => Some("IGK"),
+        "IGL" => Some("IGL"),
+        "TRA" | "TRD" => Some("TRA/TRD"),
+        "TRB" => Some("TRB"),
+        "TRG" => Some("TRG"),
+        _ => None,
+    }
+}
+
+const LIST_HEADER: &str = "gene\tbuild\tcontig\tstart\tend\tstrand\n";
+
+/// The built-in gene list of one locus, both builds: the curated table for
+/// IGH, GENCODE for the others (orphons left out).
+pub fn preset(locus: &str) -> String {
+    let mut out = String::from(LIST_HEADER);
+    if locus == "IGH" {
+        for line in COORDINATES.lines().filter(|l| !l.starts_with("gene\t") && !l.trim().is_empty()) {
+            out.push_str(line);
+            out.push('\n');
+        }
+        return out;
+    }
+    for f in gencode_rows() {
+        if f[6] == locus && f[8] == "no" {
+            out.push_str(&f[..6].join("\t"));
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn gencode_rows() -> impl Iterator<Item = Vec<&'static str>> {
+    GENCODE_GENES
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.starts_with("gene\t"))
+        .map(|l| l.split('\t').collect::<Vec<_>>())
+        .filter(|f| f.len() >= 9)
+}
+
+/// The built-in gene list for the genes of a file, and its name: the list
+/// of every locus the names point to, and any orphon that is named. Names
+/// that point to no locus get the human IGH table, as they always have.
+pub fn builtin(genes: &[&str]) -> (String, String) {
+    let mut loci: Vec<&str> = LOCUS_NAMES
+        .iter()
+        .copied()
+        .filter(|l| genes.iter().any(|g| locus_of(g) == Some(*l)))
+        .collect();
+    if loci.is_empty() {
+        loci.push("IGH");
+    }
+    let mut out = String::from(LIST_HEADER);
+    for locus in &loci {
+        out.push_str(preset(locus).strip_prefix(LIST_HEADER).unwrap_or_default());
+    }
+    let key = |g: &str| g.replace('/', "").to_ascii_uppercase();
+    let named: Vec<String> = genes.iter().map(|g| key(g)).collect();
+    for f in gencode_rows() {
+        if f[8] == "yes" && loci.contains(&f[6]) && named.contains(&key(f[0])) {
+            out.push_str(&f[..6].join("\t"));
+            out.push('\n');
+        }
+    }
+    let names: Vec<String> = loci
+        .iter()
+        .map(|l| {
+            if *l == "IGH" {
+                "human IGH (curated)".to_string()
+            } else {
+                format!("human {l} (GENCODE)")
+            }
+        })
+        .collect();
+    (out, format!("built-in list: {}", names.join(", ")))
+}
+
 /// Who is whose parent in 1000 Genomes: the haplotype check counts
 /// founders only.
 pub const PEDIGREE: &str =

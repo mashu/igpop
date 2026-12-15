@@ -244,6 +244,24 @@ pub fn gene_list() -> String {
     igpop::catalogue::COORDINATES.to_string()
 }
 
+/// The tables behind the genome picture and the built-in lists: GENCODE
+/// genes (`gencode`), receptor loci (`loci`), chromosomes
+/// (`chromosomes`), and the built-in list of each locus (`presets`,
+/// keyed by locus name).
+#[wasm_bindgen]
+pub fn tables() -> JsValue {
+    let out = Object::new();
+    set(&out, "gencode", &JsValue::from_str(igpop::catalogue::GENCODE_GENES));
+    set(&out, "loci", &JsValue::from_str(igpop::catalogue::LOCI));
+    set(&out, "chromosomes", &JsValue::from_str(igpop::catalogue::CHROMOSOMES));
+    let presets = Object::new();
+    for locus in igpop::catalogue::LOCUS_NAMES {
+        set(&presets, locus, &JsValue::from_str(&igpop::catalogue::preset(locus)));
+    }
+    set(&out, "presets", &presets);
+    out.into()
+}
+
 /// The built-in table of alleles whose gene is not the part of their
 /// name before `*`: `allele, gene`.
 #[wasm_bindgen]
@@ -300,6 +318,72 @@ pub fn check(job: Object) -> Result<JsValue, JsValue> {
     set(&out, "alleles", &alleles);
     set(&out, "genes", &genes);
     set(&out, "sources", &sources);
+    // The built-in list this file gets: that of the loci its names point to.
+    let named: Vec<&str> = igpop::io::fasta_records(&config.alleles.content)
+        .into_iter()
+        .map(|(name, _)| igpop::locus::gene_of(name))
+        .collect();
+    let (list, label) = igpop::catalogue::builtin(&named);
+    set(&out, "builtinCoords", &JsValue::from_str(&list));
+    set(
+        &out,
+        "builtinLabel",
+        &JsValue::from_str(label.trim_start_matches("built-in list: ")),
+    );
+    Ok(out.into())
+}
+
+/// Find the genes of a FASTA text by sequence, in the receptor loci their
+/// names point to (see `igpop::search`). Resolves to `{ build, found: [{
+/// gene, alleles, length, outcome, why, chance, more, searched, places:
+/// [{ contig, start, end, strand, differences, allele, known }] }] }`;
+/// `outcome` is `placed`, `choose`, `ask` or `not_found`.
+#[wasm_bindgen]
+pub async fn locate(job: Object, on_progress: Function) -> Result<JsValue, JsValue> {
+    igpop::net::set_transport(transport);
+    igpop::log::set_sink(progress);
+    PROGRESS.with(|slot| *slot.borrow_mut() = Some(on_progress));
+    KEPT.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        kept.versions.clear();
+        kept.memory.clear();
+        kept.seen.clear();
+    });
+    let config = configure(&job);
+    let result = igpop::search::locate(&config);
+    PROGRESS.with(|slot| *slot.borrow_mut() = None);
+    let located = result.map_err(|e| JsValue::from_str(&format!("{e:#}")))?;
+    let found = Array::new();
+    for f in &located.found {
+        let row = Object::new();
+        set(&row, "gene", &JsValue::from_str(&f.gene));
+        set(&row, "alleles", &JsValue::from_f64(f.alleles as f64));
+        set(&row, "length", &JsValue::from_f64(f.length as f64));
+        set(&row, "outcome", &JsValue::from_str(f.outcome.as_str()));
+        set(&row, "why", &JsValue::from_str(&f.why));
+        set(&row, "chance", &JsValue::from_f64(f.chance));
+        set(&row, "more", &JsValue::from_f64(f.more as f64));
+        set(&row, "searched", &strings(&f.searched));
+        let places = Array::new();
+        for p in &f.places {
+            let place = Object::new();
+            set(&place, "contig", &JsValue::from_str(&p.contig));
+            set(&place, "start", &JsValue::from_f64(p.start as f64));
+            set(&place, "end", &JsValue::from_f64(p.end as f64));
+            set(&place, "strand", &JsValue::from_str(p.strand_text()));
+            set(&place, "differences", &JsValue::from_f64(p.differences as f64));
+            set(&place, "allele", &JsValue::from_str(&p.allele));
+            if let Some(known) = &p.known {
+                set(&place, "known", &JsValue::from_str(known));
+            }
+            places.push(&place);
+        }
+        set(&row, "places", &places);
+        found.push(&row);
+    }
+    let out = Object::new();
+    set(&out, "build", &JsValue::from_str(&located.build));
+    set(&out, "found", &found);
     Ok(out.into())
 }
 

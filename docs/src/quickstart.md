@@ -64,8 +64,22 @@ no haplotype check ([Limitations](limitations.md)).
 
 ## Other loci (IGK, IGL, TCR) or other coordinates
 
-Supply your own coordinates table ([Input files](inputs.md)):
+igpop has a built-in gene list for every human IG and TR locus and picks it
+by the names of your genes, so a file of TRB alleles needs nothing more:
 
 ```bash
+igpop variants --alleles trb.fasta -o trb
+```
+
+Or let igpop find the genes by their sequence, or give your own table
+([Input files](inputs.md)):
+
+```bash
+igpop variants --alleles trb.fasta --coords search -o trb
 igpop variants --alleles trb.fasta --coords trb_coordinates.tsv -o trb
 ```
+
+A search places a gene by itself only when one place clearly fits best; for
+duplicated and very short genes it lists the places in
+`trb.found_genes.tsv` for you to choose, and you run again with
+`--coords trb.found_genes.tsv`.

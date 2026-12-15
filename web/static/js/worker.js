@@ -16,7 +16,7 @@ const ready = Promise.all([import(at('../pkg/igpop_web.js')), import(at('./store
   igpop = module;
   store = await Store.open();
   igpop.use_store(store);
-  postMessage({ type: 'ready', version: igpop.version(), stored: store ? store.size : null, reading: Boolean(store && !store.writer), geneList: igpop.gene_list(), aliases: igpop.gene_aliases() });
+  postMessage({ type: 'ready', version: igpop.version(), stored: store ? store.size : null, reading: Boolean(store && !store.writer), geneList: igpop.gene_list(), aliases: igpop.gene_aliases(), tables: igpop.tables() });
 });
 ready.catch((error) => postMessage({ type: 'error', message: `The analysis module could not be loaded (${error && error.message ? error.message : error}). Reload the page and try again.` }));
 
@@ -35,6 +35,18 @@ self.onmessage = async (event) => {
       postMessage({ type: 'checked', id: job.id, genes: igpop.check(job) });
     } catch (error) {
       postMessage({ type: 'check-failed', id: job.id, message: String(error && error.message ? error.message : error) });
+    }
+    return;
+  }
+  if (job.type === 'locate') {
+    // Where the genes lie, found by sequence: the loci are downloaded.
+    try {
+      const located = await igpop.locate(job, (message) => postMessage({ type: 'locate-log', id: job.id, message }));
+      postMessage({ type: 'located', id: job.id, located, stored: store ? store.size : null, reading: Boolean(store && !store.writer) });
+    } catch (error) {
+      postMessage({ type: 'locate-failed', id: job.id, message: String(error && error.message ? error.message : error) });
+    } finally {
+      if (store) store.flush();
     }
     return;
   }

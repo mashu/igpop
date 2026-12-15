@@ -3,6 +3,7 @@
 
 import { $, el, hint, plural, selectTab } from './dom.js?v=BUILD';
 import { post } from './engine.js?v=BUILD';
+import { renderGeneList } from './gene-list.js?v=BUILD';
 import { LINKS, decisionSelect, linkOf } from './mapping.js?v=BUILD';
 import { showNameEditor, updateNameEditor } from './name-editor.js?v=BUILD';
 import { BY_SEQUENCE, LEFT_OUT, aliasText, askCheck, currentFasta, decision, geneListText, keepNames, names, short } from './names.js?v=BUILD';
@@ -13,7 +14,9 @@ import { sortGenes } from './words.js?v=BUILD';
 
 export function checkFailed(message) {
   $('check-summary').textContent = 'The gene list could not be used.';
-  $('check-error').textContent = message;
+  $('check-error').textContent = names.source === 'search' && /no coordinate rows/.test(message)
+    ? 'No gene has a place yet: choose places for your genes under "Gene list", or use the built-in list.'
+    : message;
   $('check-error').hidden = false;
   $('check-run').disabled = true;
 }
@@ -147,7 +150,11 @@ function mappingRow(group, sources) {
 /** The check of the file: how its names connect to the gene list. Called
  *  with a new answer of the analysis module, or without to draw again. */
 export function renderCheck(result) {
-  if (result) Object.assign(names, { alleles: result.alleles, genes: result.genes, sources: result.sources });
+  if (result) {
+    Object.assign(names, { alleles: result.alleles, genes: result.genes, sources: result.sources });
+    if (typeof result.builtinCoords === 'string') Object.assign(names.builtin, { coords: result.builtinCoords, label: result.builtinLabel });
+    renderGeneList();
+  }
   const { alleles, genes, sources = [] } = names;
   $('check-error').hidden = true;
   const groups = mappingGroups(alleles, genes);
@@ -213,6 +220,8 @@ export function startCheck(fasta, name) {
   state.prefix = name.replace(/\.[^.]+$/, '');
   names.pending = { fasta, name };
   names.renames = {};
+  // A list found by sequence belongs to the file it was found for.
+  if (names.found || names.source === 'search') Object.assign(names, { found: null, chosen: {}, origin: {}, rows: null, source: 'builtin' });
   renderOverview.shown = false;
   selectTab('tab-check-data');
   $('check-name').textContent = name;

@@ -19,7 +19,9 @@
 //!   default for each genome build);
 //! - the steps: `locus`, `evidence`, `assess`, `tables`, `report`, `render`;
 //! - a run: `config` (what was asked), `plan` (what will be read, known
-//!   before any download), `run` (the steps in order).
+//!   before any download), `run` (the steps in order);
+//! - before a run, where no gene list is given: `search` (where the genes
+//!   lie, found by sequence in the receptor loci).
 //!
 //! The library reads its inputs as text and returns its outputs as text,
 //! so the same code serves the command-line program (`main.rs`) and the
@@ -43,6 +45,7 @@ pub mod render;
 pub mod report;
 pub mod run;
 pub mod score;
+pub mod search;
 pub mod stats;
 pub mod tabix;
 pub mod tables;

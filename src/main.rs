@@ -34,8 +34,14 @@ Examples:
       igpop variants --alleles ighv.fasta --trusted database.txt \\
           --include keep.txt --exclude drop.txt -o curated
 
-  Another locus: give the positions of its genes:
+  Another locus: the built-in list is chosen by the gene names (here TRB);
+  or give your own list, or let igpop find the genes by sequence:
+      igpop variants --alleles trbv.fasta -o trbv
       igpop variants --alleles trbv.fasta --coords trb.tsv -o trbv
+      igpop variants --alleles trbv.fasta --coords search -o trbv
+
+  The built-in list of a locus, to look at or to edit:
+      igpop genes TRB > trb.tsv
 
   A small set (D or J genes) scored with the curve of a larger run:
       igpop variants --alleles ighj.fasta --calibration results/ighv.score_model.tsv -o ighj
@@ -63,6 +69,49 @@ enum Command {
     /// Judge the alleles of a FASTA file against population data.
     #[command(arg_required_else_help = true, after_help = EXAMPLES, after_long_help = EXAMPLES)]
     Variants(Box<Args>),
+    /// Print the built-in gene list of one or more loci.
+    ///
+    /// IGH is the curated human table igpop has always used; IGK, IGL,
+    /// TRA/TRD (TRA or TRD), TRB and TRG come from GENCODE (release 50 on
+    /// GRCh38, 19 on GRCh37). Both builds are printed.
+    #[command(arg_required_else_help = true)]
+    Genes {
+        /// IGH, IGK, IGL, TRA, TRD, TRB or TRG; `all` for every locus.
+        #[arg(value_name = "LOCUS", required = true)]
+        loci: Vec<String>,
+    },
+}
+
+/// What `--coords` names: a file, a built-in locus list, or a search.
+enum Coords {
+    File(PathBuf),
+    Preset(Vec<&'static str>),
+    Search,
+}
+
+/// A locus as the user may write it.
+fn locus_named(name: &str) -> Option<&'static str> {
+    match name.to_ascii_uppercase().as_str() {
+        "TRA" | "TRD" | "TRA/TRD" | "TRAD" => Some("TRA/TRD"),
+        other => igpop::catalogue::LOCUS_NAMES.iter().copied().find(|l| *l == other),
+    }
+}
+
+fn coords_of(given: &str) -> Result<Coords> {
+    if Path::new(given).exists() {
+        return Ok(Coords::File(PathBuf::from(given)));
+    }
+    if given.eq_ignore_ascii_case("search") {
+        return Ok(Coords::Search);
+    }
+    let names: Vec<&str> = given.split([',', '+']).map(str::trim).filter(|n| !n.is_empty()).collect();
+    let loci: Option<Vec<&'static str>> = names.iter().map(|n| locus_named(n)).collect();
+    match loci {
+        Some(loci) if !loci.is_empty() => Ok(Coords::Preset(loci)),
+        _ => anyhow::bail!(
+            "--coords {given}: there is no such file, and it is not a built-in list (IGH, IGK, IGL, TRA, TRD, TRB, TRG) or `search`"
+        ),
+    }
 }
 
 const INPUT: &str = "Input";
@@ -99,12 +148,18 @@ struct Args {
     /// before `*`, as in IGHV1-69*01 or IGHV1-69*01_S1234.
     #[arg(long, value_name = "FASTA", help_heading = INPUT)]
     alleles: PathBuf,
-    /// Positions of the genes. Default: human IGH, built in.
+    /// Positions of the genes: a file, a built-in list, or `search`.
     ///
-    /// A tab-separated table with the columns gene, build, contig, start,
-    /// end, strand. Needed for any locus other than human IGH.
-    #[arg(long, value_name = "TSV", help_heading = INPUT)]
-    coords: Option<PathBuf>,
+    /// A file is a tab-separated table with the columns gene, build, contig,
+    /// start, end, strand. A built-in list is named by its locus: IGH (the
+    /// curated human table), IGK, IGL, TRA, TRD, TRB or TRG (GENCODE), or
+    /// several joined by commas. `search` finds every gene by its sequence
+    /// in the receptor locus its name points to, and writes what it found
+    /// to <PREFIX>.gene_search.tsv and <PREFIX>.found_genes.tsv; genes it
+    /// cannot place by itself are listed there for you to choose. Default:
+    /// the built-in lists of the loci your gene names point to.
+    #[arg(long, value_name = "TSV|LOCUS|search", help_heading = INPUT)]
+    coords: Option<String>,
     /// Reference genome: 38 (GRCh38, hg38) or 37 (GRCh37, hg19).
     ///
     /// Genes that this genome lacks are judged on the other one, with its
@@ -302,7 +357,19 @@ impl Args {
             None => Choice::Default,
         };
         let mut config = Config::new(read(&self.alleles)?);
-        config.coords = optional(&self.coords)?;
+        config.coords = match self.coords.as_deref().map(coords_of).transpose()? {
+            Some(Coords::File(path)) => Some(read(&path)?),
+            Some(Coords::Preset(loci)) => Some(Text {
+                name: format!("built-in list {}", loci.join(", ")),
+                content: loci
+                    .iter()
+                    .map(|l| igpop::catalogue::preset(l))
+                    .collect::<Vec<_>>()
+                    .join("")
+                    .replace("\ngene\tbuild\tcontig\tstart\tend\tstrand\n", "\n"),
+            }),
+            Some(Coords::Search) | None => None,
+        };
         config.build = self.build.clone();
         config.other_builds = !self.single_build;
         config.place_unknown = self.place_unknown;
@@ -320,7 +387,7 @@ impl Args {
         config.kgp = choice(&self.vcf, false);
         config.gnomad = choice(&self.gnomad, self.no_gnomad);
         config.dbsnp = choice(&self.dbsnp, self.no_dbsnp);
-        config.more_datasets = !self.no_more_datasets;
+        config.more_datasets = !self.no_more_datasets && !self.no_frequencies;
         config.phased = choice(&self.phased_vcf, self.no_haplotypes);
         config.pedigree = self.pedigree.clone();
         config.dbsnp_exclude = self
@@ -341,11 +408,63 @@ impl Args {
 }
 
 fn main() -> Result<()> {
-    let Command::Variants(args) = Cli::parse().command;
-    let output = igpop::run(&args.config()?)?;
+    let args = match Cli::parse().command {
+        Command::Variants(args) => args,
+        Command::Genes { loci } => {
+            let mut wanted: Vec<&'static str> = Vec::new();
+            for name in &loci {
+                if name.eq_ignore_ascii_case("all") {
+                    wanted.extend(igpop::catalogue::LOCUS_NAMES);
+                } else {
+                    wanted.push(
+                        locus_named(name).with_context(|| format!("{name}: not a locus (IGH, IGK, IGL, TRA, TRD, TRB, TRG or all)"))?,
+                    );
+                }
+            }
+            wanted.dedup();
+            for (k, locus) in wanted.iter().enumerate() {
+                let list = igpop::catalogue::preset(locus);
+                print!(
+                    "{}",
+                    if k == 0 {
+                        list.as_str()
+                    } else {
+                        list.split_once('\n').map_or("", |(_, rows)| rows)
+                    }
+                );
+            }
+            return Ok(());
+        }
+    };
     if let Some(folder) = Path::new(&args.out).parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).with_context(|| format!("making the folder {}", folder.display()))?;
     }
+    let mut config = args.config()?;
+    if matches!(args.coords.as_deref().map(coords_of).transpose()?, Some(Coords::Search)) {
+        let located = igpop::search::locate(&config)?;
+        for (name, content) in [("gene_search.tsv", located.table()), ("found_genes.tsv", located.editable())] {
+            let path = format!("{}.{name}", args.out);
+            std::fs::write(&path, content).with_context(|| format!("writing {path}"))?;
+        }
+        let open = located.found.iter().filter(|f| f.outcome != igpop::search::Outcome::Placed).count();
+        if open > 0 {
+            eprintln!(
+                "{open} of {} genes could not be placed by sequence alone; they are judged only once you choose \
+                 their places in {}.found_genes.tsv and run again with --coords {}.found_genes.tsv",
+                located.found.len(),
+                args.out,
+                args.out
+            );
+        }
+        if open == located.found.len() {
+            anyhow::bail!("no gene could be placed by sequence alone; see {}.gene_search.tsv", args.out);
+        }
+        config.coords = Some(Text {
+            name: format!("{}.found_genes.tsv (genes found by sequence)", args.out),
+            content: located.gene_list(),
+        });
+    }
+    let output = igpop::run(&config)?;
     for (name, content) in &output.files {
         let path = format!("{}.{name}", args.out);
         std::fs::write(&path, content).with_context(|| format!("writing {path}"))?;

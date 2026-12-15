@@ -190,6 +190,12 @@ impl Placed {
     }
 }
 
+/// A gene name for comparing: without `/` and in capitals, so that
+/// TRAV14/DV4 (IMGT) is TRAV14DV4 (HGNC) and IGHV1/OR15-1 is IGHV1OR15-1.
+pub fn gene_key(gene: &str) -> String {
+    gene.replace('/', "").to_ascii_uppercase()
+}
+
 pub fn gene_of(allele: &str) -> &str {
     allele.split('*').next().unwrap_or(allele)
 }
