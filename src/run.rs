@@ -4,9 +4,10 @@
 use crate::assess::{self, AlleleHaplotype, AlleleResult, HaplotypeCheck, ScoreModel, Yardstick};
 use crate::config::Config;
 use crate::evidence::{self, Evidence, Sources};
+use crate::io::Coord;
 use crate::locus::{self, Placed, Status};
 use crate::plan::{BuildData, Plan, BY_SEQUENCE};
-use crate::{align, fetch, io, net, note, par, report, tables};
+use crate::{align, fetch, io, net, note, par, report, search, tables};
 use anyhow::{bail, Result};
 use std::collections::{HashMap, HashSet};
 
@@ -120,16 +121,58 @@ impl<'a> Session<'a> {
                 bail!("no default reference for build '{build}'; give one");
             };
             note!("{build} reference: {reference}");
-            let windows = locus::load_windows(coords, &mut io::Reference::open(&reference)?, config.flank)?;
+            let mut windows = locus::load_windows(coords, &mut io::Reference::open(&reference)?, config.flank)?;
             if main {
-                // An allele whose gene is not in the table goes to the
-                // locus its sequence fits best.
-                let unknown: Vec<&(String, Vec<u8>)> = alleles
+                // An allele whose gene is not in the table is looked for
+                // first in the locus its name points to: where its gene
+                // clearly lies, it goes there, under its own name. Only an
+                // allele whose gene cannot be placed that way goes to the
+                // gene of the table its sequence fits best, and not even
+                // then if no place in the locus comes within 5% of it.
+                let mut unknown: Vec<&(String, Vec<u8>)> = alleles
                     .iter()
                     .zip(&homes)
                     .filter(|((name, _), home)| home.is_none() && (config.place_unknown || locus::gene_for(name, &aliases) == BY_SEQUENCE))
                     .map(|(allele, _)| allele)
                     .collect();
+                if !unknown.is_empty() && !search::loci(build).is_empty() {
+                    note!(
+                        "looking for the genes of {} alleles, which the gene list lacks, in their loci",
+                        unknown.len()
+                    );
+                    let named: Vec<(String, Vec<u8>)> = unknown.iter().map(|a| (*a).clone()).collect();
+                    let found = search::search(&named, build, &mut io::Reference::open(&reference)?)?;
+                    let own: Vec<Coord> = found
+                        .iter()
+                        .filter(|f| f.outcome == search::Outcome::Placed && !windows.iter().any(|w| w.coord.gene == f.gene))
+                        .map(|f| Coord {
+                            gene: f.gene.clone(),
+                            build: build.clone(),
+                            contig: f.places[0].contig.clone(),
+                            start: f.places[0].start,
+                            end: f.places[0].end,
+                            strand: f.places[0].strand,
+                        })
+                        .collect();
+                    let placed: Vec<String> = own.iter().map(|c| c.gene.clone()).collect();
+                    let absent: Vec<&str> = found
+                        .iter()
+                        .filter(|f| f.outcome == search::Outcome::NotFound)
+                        .map(|f| f.gene.as_str())
+                        .collect();
+                    windows.extend(locus::load_windows(own, &mut io::Reference::open(&reference)?, config.flank)?);
+                    for (name, _) in &unknown {
+                        let gene = locus::gene_of(name);
+                        if placed.iter().any(|g| g == gene) {
+                            by_sequence.insert(name.clone(), gene.to_string());
+                            aliases.insert(name.clone(), gene.to_string());
+                        }
+                    }
+                    unknown.retain(|(name, _)| {
+                        let gene = locus::gene_of(name);
+                        !placed.iter().any(|g| g == gene) && !absent.contains(&gene)
+                    });
+                }
                 if !unknown.is_empty() {
                     note!("finding the gene of {} alleles by sequence", unknown.len());
                 }
@@ -346,10 +389,14 @@ impl<'a> Session<'a> {
                 if let Some(named) = by_sequence.get(&p.allele) {
                     result.notes.insert(
                         0,
-                        format!(
-                            "gene {named} is not in the gene list: placed on {} because its sequence fits that gene best",
-                            p.gene
-                        ),
+                        if *named == p.gene {
+                            format!("gene {named} is not in the gene list: placed where it lies, found by its sequence in its locus")
+                        } else {
+                            format!(
+                                "gene {named} is not in the gene list: placed on {} because its sequence fits that gene best",
+                                p.gene
+                            )
+                        },
                     );
                 }
                 results.push((n, result));

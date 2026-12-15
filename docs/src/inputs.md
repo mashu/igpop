@@ -57,16 +57,18 @@ and `IGHV3-23D`). igpop treats them as one locus and says so in the
 | `genes_gencode.tsv` | Every IG and TR gene of GENCODE on the chromosomes of GRCh38 (release 50) and GRCh37 (release 19): the six columns of a gene list, then `locus`, `kind` (V, D, J, C) and `orphon` (`yes` for a copy outside its locus). The built-in lists of IGK, IGL, TRA/TRD, TRB and TRG are its rows without orphons; an orphon is added when your file names it. |
 | `loci.tsv` | The span of each receptor locus on each build, from its first to its last GENCODE gene with 20 kb on each side: where the search looks. |
 | `chromosomes.tsv` | Length and centromere of each chromosome, for the picture of the genome in the web app. |
-| `make_presets.py` | Makes the last three from the GENCODE tables at UCSC; the sources are named at its top. |
+| `genes_added.tsv` | Genes GENCODE leaves out, in the same columns and one more saying where each position comes from: TRGV5P, TRGV6 and TRGV7, on both builds, each checked by sequence. They are part of the built-in TRG list. |
+| `make_presets.py` | Makes `genes_gencode.tsv`, `loci.tsv` and `chromosomes.tsv` from the GENCODE tables at UCSC; the sources are named at its top. |
 
 In the GENCODE lists a V gene is the exon that holds its V region (the
 leader exon is left out); its first bases are the end of the leader, which
 does no harm, because an allele is aligned end to end while the reference
 may overhang on both sides. A constant gene has one row per exon, named
-`TRBC1_ex1`, `TRBC1_ex2` and so on. GENCODE leaves out a few genes, among
-them the pseudogenes TRGV5P, TRGV6 and TRGV7, and on GRCh37 part of the
-TRB locus (TRBD1, the TRBJ1 genes, TRBC1 and some V genes); the search
-finds such genes, and you can add them to your own list.
+`TRBC1_ex1`, `TRBC1_ex2` and so on. GENCODE leaves out a few genes: the
+pseudogenes TRGV5P, TRGV6 and TRGV7 are added from `genes_added.tsv`;
+others, such as part of the TRB locus on GRCh37 (TRBD1, the TRBJ1 genes,
+TRBC1 and some V genes), are not in the lists. The search finds such
+genes, and you can add them to your own list.
 
 ### Finding genes by sequence
 
@@ -121,6 +123,13 @@ A line also covers every name that extends it with `*`, `_` or `.`:
 gene name (`IGHVX-1<TAB>IGHV1-18`) covers all alleles of that gene. The
 longest matching line wins. An allele that no line covers belongs to the
 gene named before its `*`; if that gene is not in the coordinates table
-the allele is `not_placed`, unless `--place-unknown` is given, which
-places it on the locus its sequence fits best and says so in the notes.
-A line with the gene `?` asks the same for the names it covers.
+the allele is `not_placed`, unless `--place-unknown` is given. Then igpop
+first looks for the gene in the locus its name points to (as `--coords
+search` does, below): where the gene clearly lies, the allele is placed
+there under the name of its gene. Only an allele whose gene cannot be
+placed that way (several places fit, or the gene is too short to tell) goes
+to the gene of the table its sequence fits best; and if no place in the
+locus comes within 5% of the gene, the allele stays `not_placed`, since
+the closest gene of the table is then another gene. The notes say which of
+these happened. A line with the gene `?` asks the same for the names it
+covers.

@@ -373,16 +373,9 @@ fn short_places(query: &[u8], reverse: bool, texts: &[Text], limit: usize) -> Ve
 
 /// GENCODE genes of a build, as (contig, start, end, name).
 fn known_genes(build: &str) -> Vec<(String, u64, u64, String)> {
-    catalogue::GENCODE_GENES
-        .lines()
-        .filter(|l| !l.starts_with('#') && !l.starts_with("gene\t"))
-        .filter_map(|l| {
-            let f: Vec<&str> = l.split('\t').collect();
-            if f.len() < 6 || f[1] != build {
-                return None;
-            }
-            Some((f[2].to_string(), f[3].parse().ok()?, f[4].parse().ok()?, f[0].to_string()))
-        })
+    catalogue::known_rows()
+        .filter(|f| f[1] == build)
+        .filter_map(|f| Some((f[2].to_string(), f[3].parse().ok()?, f[4].parse().ok()?, f[0].to_string())))
         .collect()
 }
 

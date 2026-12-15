@@ -307,6 +307,13 @@ function lostSection() {
     const why = allele.locus_status === 'no_coordinates'
       ? `${allele.gene} is not in the gene list`
       : at && given(at.identity) ? `only ${percent(at.identity)} identical to ${allele.gene}` : `too different from ${allele.gene}`;
+    // A gene of the list that differs at more than 5% is most likely
+    // another gene: placing the allele there would call its differences
+    // from the wrong gene.
+    const far = row && given(row.other_identity) && Number(row.other_identity) < 0.95;
+    const whyCell = far
+      ? el('td', {}, why, el('small', { class: 'lost-far', text: ` · ${row.other_gene} differs at ${row.other_n_variants} places: probably another gene. "Find by sequence" under Gene list finds where ${allele.gene} itself lies.` }))
+      : el('td', { text: why });
     if (!row) {
       body.append(el('tr', { class: 'pair-row lost-row', 'data-allele': allele.allele_name },
         el('th', { scope: 'row' }, el('span', { class: 'lost-name', text: allele.allele_name })),
@@ -318,7 +325,7 @@ function lostSection() {
     const detail = detailRow(row, 8);
     body.append(el('tr', { class: `pair-row open-question lost-row${moves.has(row.allele_name) ? ' moving' : ''}`, 'data-allele': row.allele_name },
       el('th', { scope: 'row' }, nameButton(row, detail)),
-      el('td', { text: why }),
+      whyCell,
       el('td', {}, moveButton(row)),
       el('td', { text: percent(row.other_identity) }),
       el('td', { title: `${row.other_unsupported} of them not supported`, text: row.other_n_variants }),

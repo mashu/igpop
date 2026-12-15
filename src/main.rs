@@ -304,8 +304,9 @@ struct Args {
     /// An allele less identical to its gene than this gets no differences called.
     #[arg(long, value_name = "SHARE", default_value_t = 0.9, value_parser = share, help_heading = PLACEMENT)]
     min_identity: f64,
-    /// Place an allele whose gene has no position on the gene its sequence
-    /// fits best, however well it fits.
+    /// Place an allele whose gene has no position: where its gene clearly
+    /// lies in its locus, found by sequence; else on the gene of the list
+    /// its sequence fits best, unless nothing comes within 5% of it.
     #[arg(long, help_heading = PLACEMENT)]
     place_unknown: bool,
     /// Place an allele that fits another gene better on that gene.
