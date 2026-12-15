@@ -14,6 +14,9 @@ pub const ALIASES: &str = include_str!("../data/gene_aliases.tsv");
 /// orphon); the span of each receptor locus; the length and centromere
 /// of each chromosome. All three are made by `data/make_presets.py`.
 pub const GENCODE_GENES: &str = include_str!("../data/genes_gencode.tsv");
+/// IG and TR genes GENCODE leaves out, in the same columns and one more
+/// (where the position comes from); see `data/genes_added.tsv`.
+pub const ADDED_GENES: &str = include_str!("../data/genes_added.tsv");
 pub const LOCI: &str = include_str!("../data/loci.tsv");
 pub const CHROMOSOMES: &str = include_str!("../data/chromosomes.tsv");
 
@@ -36,7 +39,8 @@ pub fn locus_of(gene: &str) -> Option<&'static str> {
 const LIST_HEADER: &str = "gene\tbuild\tcontig\tstart\tend\tstrand\n";
 
 /// The built-in gene list of one locus, both builds: the curated table for
-/// IGH, GENCODE for the others (orphons left out).
+/// IGH, GENCODE (with the genes added to it) for the others, orphons left
+/// out.
 pub fn preset(locus: &str) -> String {
     let mut out = String::from(LIST_HEADER);
     if locus == "IGH" {
@@ -55,12 +59,29 @@ pub fn preset(locus: &str) -> String {
     out
 }
 
-fn gencode_rows() -> impl Iterator<Item = Vec<&'static str>> {
+/// The genes igpop knows in the receptor loci: GENCODE's, and the ones
+/// added to them; nine columns each.
+pub fn known_rows() -> impl Iterator<Item = Vec<&'static str>> {
     GENCODE_GENES
         .lines()
+        .chain(ADDED_GENES.lines())
         .filter(|l| !l.starts_with('#') && !l.starts_with("gene\t"))
-        .map(|l| l.split('\t').collect::<Vec<_>>())
+        .map(|l| l.split('\t').take(9).collect::<Vec<_>>())
         .filter(|f| f.len() >= 9)
+}
+
+/// The same as a table, with its header: what the web app draws.
+pub fn known_genes() -> String {
+    let mut out = String::from("gene\tbuild\tcontig\tstart\tend\tstrand\tlocus\tkind\torphon\n");
+    for f in known_rows() {
+        out.push_str(&f.join("\t"));
+        out.push('\n');
+    }
+    out
+}
+
+fn gencode_rows() -> impl Iterator<Item = Vec<&'static str>> {
+    known_rows()
 }
 
 /// The built-in gene list for the genes of a file, and its name: the list
@@ -339,5 +360,32 @@ mod tests {
                 assert_eq!(fields, dataset.groups.len(), "{}", dataset.name);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod presets {
+    use super::*;
+
+    #[test]
+    fn the_trg_list_has_the_genes_gencode_leaves_out() {
+        let trg = preset("TRG");
+        for gene in ["TRGV5P", "TRGV6", "TRGV7", "TRGV9", "TRGJ1"] {
+            assert!(
+                trg.lines().any(|l| l.starts_with(&format!("{gene}\tGRCh38\t"))),
+                "{gene} missing on GRCh38"
+            );
+        }
+        assert!(trg.contains("TRGV5P\tGRCh38\tchr7\t38345030\t38345329\t-"));
+    }
+
+    #[test]
+    fn names_choose_the_lists_of_their_loci() {
+        let (list, label) = builtin(&["TRBV20-1", "TRGV9"]);
+        assert!(label.contains("TRB") && label.contains("TRG") && !label.contains("IGH"));
+        assert!(list.contains("TRBV20-1\t") && list.contains("TRGV9\t") && !list.contains("IGHV1-2\t"));
+        let (_, label) = builtin(&["IGHV1-2"]);
+        assert!(label.contains("IGH (curated)"));
+        assert_eq!(locus_of("TRDV2"), Some("TRA/TRD"));
     }
 }

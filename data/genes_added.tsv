@@ -1,0 +1,10 @@
+# IG and TR genes that GENCODE leaves out, added to the built-in lists. Columns as in genes_gencode.tsv,
+# then where the position comes from. Each was placed by igpop's search with no difference from the sequence
+# at that position (the sequence taken at the GRCh37 position, and searched on both builds).
+gene	build	contig	start	end	strand	locus	kind	orphon	source
+TRGV5P	GRCh38	chr7	38345030	38345329	-	TRG	V	no	TRG table of the KI group, checked by sequence
+TRGV6	GRCh38	chr7	38340700	38340998	-	TRG	V	no	TRG table of the KI group (GRCh37), placed on GRCh38 by sequence
+TRGV7	GRCh38	chr7	38335041	38335339	-	TRG	V	no	TRG table of the KI group (GRCh37), placed on GRCh38 by sequence
+TRGV5P	GRCh37	chr7	38384631	38384930	-	TRG	V	no	TRG table of the KI group, checked by sequence
+TRGV6	GRCh37	chr7	38380301	38380599	-	TRG	V	no	TRG table of the KI group, checked by sequence
+TRGV7	GRCh37	chr7	38374642	38374940	-	TRG	V	no	TRG table of the KI group, checked by sequence

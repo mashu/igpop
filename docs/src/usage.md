@@ -108,7 +108,7 @@ single alleles by hand, as the ticks of the web app do.
 | Option | Default | Meaning |
 |---|---|---|
 | `--min-identity` | `0.9` | An allele less identical to its gene than this is reported but gets no differences called. |
-| `--place-unknown` | off | Place an allele whose gene has no position on the gene its sequence fits best, however well it fits, with a note, instead of leaving it `not_placed`. |
+| `--place-unknown` | off | Place an allele whose gene has no position: where its gene clearly lies in its locus (found by sequence), or else on the gene of the list its sequence fits best, unless nothing in the locus comes within 5% of it. With a note; without this option such an allele is `not_placed`. |
 | `--remap` | off | Place an allele that fits another gene better than the gene of its name on that gene, and judge it there with the alleles of that gene. This includes an allele that is too different from the gene of its name, or whose gene is not in the list, if it fits another gene well enough (`--min-identity`). Without the option such alleles are only marked and shown on the gene they fit in `other_genes.tsv`. |
 | `--single-build` | off | Do not judge genes that are missing from `--build` on another build; they are `not_placed`. |
 | `--no-paralog-check` | off | Do not compare each allele with every other gene (faster). |

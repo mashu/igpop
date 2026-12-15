@@ -251,7 +251,7 @@ pub fn gene_list() -> String {
 #[wasm_bindgen]
 pub fn tables() -> JsValue {
     let out = Object::new();
-    set(&out, "gencode", &JsValue::from_str(igpop::catalogue::GENCODE_GENES));
+    set(&out, "gencode", &JsValue::from_str(&igpop::catalogue::known_genes()));
     set(&out, "loci", &JsValue::from_str(igpop::catalogue::LOCI));
     set(&out, "chromosomes", &JsValue::from_str(igpop::catalogue::CHROMOSOMES));
     let presets = Object::new();

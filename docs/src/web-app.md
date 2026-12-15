@@ -193,7 +193,7 @@ list, one line per connection:
 | solid, "same name" | The gene list has a gene of this name. These lines are folded away. |
 | solid, "built-in rule" | The list knows these alleles under another gene name. What the databases call IGHV4-4 is two genes in the list: `IGHV4-4*01`, `*02`, `*03` and candidates named after them belong to `IGHV4-4B`, and `*07`, `*08`, `*09` to `IGHV4-4A`. |
 | solid, "your match" | You said which gene these alleles belong to. |
-| dashed, "by sequence" | Each allele will be placed on the gene its sequence fits best; the results say which. |
+| dashed, "by sequence" | The gene is looked for in its locus and the alleles go where it clearly lies; failing that, to the gene of the list their sequence fits best, unless that is too different (more than 5%). The results say which. |
 | broken, "not matched" | No gene of the list has this name. Without a choice the alleles are reported as `not_placed`. |
 | broken, "left out" | You took these alleles out of the analysis. |
 
