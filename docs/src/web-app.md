@@ -208,12 +208,16 @@ the tab **Gene list** says where the genes lie (below).
 
 ## Where the genes lie
 
-The tab **Gene list** starts with three ways to place the genes:
+The tab **Gene list** starts with a switch between three ways to place the
+genes; under it, the one chosen says what it holds and what you can do
+with it. Every list can be saved as a tab-separated file, to keep, edit,
+and load again under **Your own list** (or give to the command line with
+`--coords`).
 
 - **Built-in list**: the list of every locus your gene names point to,
   chosen by their first three letters (human IGH: the curated table; IGK,
-  IGL, TRA/TRD, TRB, TRG: GENCODE). Each built-in list can be saved as a
-  file.
+  IGL, TRA/TRD, TRB, TRG: GENCODE). "Save this list" saves it; the list of
+  any other locus can be saved too, with both builds.
 - **Find by sequence**: each gene is looked for in its locus, in this
   browser; the locus is downloaded once (a few megabytes). A gene whose
   place is clear is placed. For the others a table lists the places that
@@ -224,18 +228,23 @@ The tab **Gene list** starts with three ways to place the genes:
   these choices, since the reference can differ from the people your
   alleles come from. Until you choose, the alleles of an open gene are
   reported as not placed; the tab says how many genes wait. When and why a
-  gene is left to you is explained in [Input files](inputs.md).
+  gene is left to you is explained in [Input files](inputs.md). "Save the
+  found list" saves the genes with a place, and the genes still without
+  one as comment lines with their places, the form the command line
+  writes, so that the search need not be repeated.
 - **Your own list**: load a tab-separated file, or change the list in use:
   remove a gene or add one (gene, build, contig, first and last base,
   strand). A change makes the list your own.
 
 Below them a picture shows the chromosomes of the reference, to scale,
-with the receptor loci; a locus in colour holds genes of your file. Click
-a locus to see it underneath: every gene of your file is a mark at its
-place, coloured by where the place came from (the list, the search, or
-your choice), with the places still to choose as open boxes and the other
-genes GENCODE knows there in grey. Point at a mark for its name and
-position.
+with the receptor loci as bands; a band in colour holds genes of your
+file. A button per locus says how many genes of your file it holds; choose
+one (or click its band) to see the locus underneath, to scale, with one
+row per kind of gene (V, D, J, constant). Every gene of your file is a
+mark at its place, coloured by where the place came from (the list, the
+search, or your choice), with the places still to choose as open boxes;
+the last row holds the other genes GENCODE knows there. Point at a mark
+for its name and position.
 
 The list itself, at the bottom, can be looked through, saved and edited.
 Your own list and your matches are kept in this browser; a list found by

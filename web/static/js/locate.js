@@ -114,12 +114,13 @@ function picker(f) {
       return;
     }
     choose(f.gene, place);
-  } }, el('span', { class: 'muted', text: 'Another place ' }), typed, ' ', strand, ' ', el('button', { type: 'submit', class: 'ghost', text: 'Use' }), problem);
+  } }, typed, ' ', strand, ' ', el('button', { type: 'submit', class: 'ghost', text: 'Use' }), problem);
   return el('div', { class: 'place-picker', role: 'radiogroup', 'aria-label': `Places for ${f.gene}` },
     options,
     f.more ? el('p', { class: 'muted', text: `… and ${plural(f.more, 'more place')} that fit as well, not listed.` }) : null,
-    own,
-    chosen ? el('button', { type: 'button', class: 'link', text: 'leave without a place', onclick: () => choose(f.gene, null) }) : null);
+    el('div', { class: 'place-links' },
+      el('details', { class: 'place-other', open: Boolean(chosen && chosen.typed) }, el('summary', { text: 'another place' }), own),
+      chosen ? el('button', { type: 'button', class: 'link', text: 'leave without a place', onclick: () => choose(f.gene, null) }) : null));
 }
 
 /** The result of the search: a count by outcome, the genes that wait for
