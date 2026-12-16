@@ -1,0 +1,38 @@
+/* The tab of figures for print: the choices at the left, the figure on
+   white paper at the right, whatever the colours of the page. */
+
+.fig-head { display: flex; align-items: center; gap: 0.5rem; margin: 1.2rem 0 0.6rem; }
+.fig-head h3 { margin: 0; }
+.fig-layout { display: grid; grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 760px) { .fig-layout { grid-template-columns: 1fr; } }
+
+/* The figures to choose from: their names as small buttons, and under
+   them what the chosen one shows. */
+.fig-pick { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.fig-pick button {
+  padding: 0.28rem 0.65rem; font-size: 0.86rem; text-align: left;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink);
+}
+.fig-pick button:hover { border-color: var(--accent); }
+.fig-pick button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.fig-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fig-about { margin: 0.5rem 0 1rem; font-size: 0.86rem; }
+
+/* What the figure shows and how it is set. */
+.fig-options { display: grid; gap: 0.55rem; }
+.fig-options label { display: grid; gap: 0.2rem; font-size: 0.88rem; color: var(--muted); }
+.fig-options select, .fig-options input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.45rem; }
+.fig-options input[maxlength] { width: 4rem; }
+
+/* The figure itself, on paper. */
+.fig-stage { min-width: 0; }
+.fig-size { margin: 0 0 0.5rem; font-size: 0.86rem; }
+.fig-paper {
+  background: #ffffff; border: 1px solid var(--line); border-radius: 6px;
+  padding: 1rem; overflow: auto; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.fig-paper svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.fig-save { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.8rem 0; }
+.fig-caption { max-width: 52rem; font-size: 0.9rem; }
+.fig-caption summary { cursor: pointer; color: var(--muted); }
+.fig-caption p { margin: 0.5rem 0; line-height: 1.5; }

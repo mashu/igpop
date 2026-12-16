@@ -109,12 +109,10 @@
 .nt-G { color: #9a6200; }
 .nt-T { color: #b3401f; }
 .nt-gap, .nt-N { color: var(--ink); }
-@media (prefers-color-scheme: dark) {
-  .nt-A { color: #58c58f; }
-  .nt-C { color: #7fb0f0; }
-  .nt-G { color: #e0a84a; }
-  .nt-T { color: #f08a6c; }
-}
+[data-theme=dark] .nt-A { color: #58c58f; }
+[data-theme=dark] .nt-C { color: #7fb0f0; }
+[data-theme=dark] .nt-G { color: #e0a84a; }
+[data-theme=dark] .nt-T { color: #f08a6c; }
 .aln-line .nt { background: color-mix(in srgb, currentColor 16%, transparent); padding: 0; border-radius: 3px; }
 .aln-line .nt.nv-inconclusive, .aln-line .nt.nv-not_assessed { box-shadow: inset 0 -3px 0 var(--inconclusive); }
 .aln-line .nt.nv-not_assessed { box-shadow: inset 0 -3px 0 var(--grey); }

@@ -88,9 +88,9 @@ export function confirming(button, question, action) {
   return button;
 }
 
-/** Hand `text` to the user as a file called `name`. */
-export function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+/** Hand `content`, text or a Blob, to the user as a file called `name`. */
+export function download(name, content) {
+  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type: 'text/plain' }));
   const link = el('a', { href: url, download: name });
   document.body.append(link);
   link.click();

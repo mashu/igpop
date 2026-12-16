@@ -1,7 +1,13 @@
 /* What surrounds every page: the head, the four steps, the foot. */
 
 .top { display: flex; justify-content: space-between; align-items: center; padding: 1rem clamp(1rem, 4vw, 3rem); }
-.top nav { display: flex; gap: 1.25rem; }
+.top nav { display: flex; align-items: center; gap: 1.25rem; }
+/* The colours of the page: three small parts of one switch. */
+.theme-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
+.theme-switch button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.82rem; }
+.theme-switch button:hover { color: var(--ink); }
+.theme-switch button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.theme-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .brand { font-weight: 800; font-size: 1.5rem; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; }
 .brand span { color: var(--accent); }
 main { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 4rem; }

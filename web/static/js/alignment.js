@@ -23,7 +23,7 @@ const CODONS = (() => {
  *  the tryptophan), as [name, first column, last column]. Approximate: the
  *  exact borders are defined on an alignment of all V genes, which igpop
  *  does not make. Null if the residues are not where a V gene has them. */
-function regionsOf(reference, first, last) {
+export function regionsOf(reference, first, last) {
   const dna = reference.slice(first, last + 1).toUpperCase();
   let protein = '';
   for (let i = 0; i + 3 <= dna.length; i += 3) protein += CODONS[dna.slice(i, i + 3)] || 'X';

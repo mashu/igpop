@@ -24,6 +24,7 @@ inside your browser tab:
 | Score and checks | The score curve with the fit behind it, point by point; the haplotype calibration; and how the trusted alleles fared. |
 | Final table | Above the genes: how many alleles are in the final table, buttons that include or exclude the alleles shown, and its downloads. Every row has a tick. |
 | Report | The run in the order to read it: what came out, which alleles to look at, and whether the result can be relied on. |
+| Figures | Figures for a paper, drawn on white at a journal's width, saved as SVG or PNG with the numbers behind them. |
 | Files | Your final table, and every file of the run. |
 
 The page can also display results of the command-line program: drop the
@@ -96,6 +97,48 @@ The Report tab is read from top to bottom:
 4. **The report as text.** The report of the program, to download or to
    read on the page. It is described in
    [The run report and its checks](report.md).
+
+## Figures for print
+
+The Figures tab draws the results as figures for a paper or a poster. Each
+figure is drawn for print, whatever the colours of the page: on white, at
+a journal's width in millimetres, with type in points and its legend
+inside it. Its colours stay apart for readers with the common kinds of
+colour blindness, and every colour is named in the legend.
+
+| Figure | Shows |
+|---|---|
+| Verdicts by gene | One bar per gene, split by verdict, with the number of alleles at its end. Genes in chromosome order or by name, in one or more columns. |
+| Evidence and novelty | Each allele as a point: its number of differences from the reference genome across, its weakest score upright, the two limits of the verdict as dashed lines. A ring marks an allele supported by haplotype only. |
+| Differences across the locus | Each difference once, at its place on the chromosome, by score; the genes as a track below. |
+| Alleles and positions | The alleles of one gene against its variable positions: the allele's base where it differs, coloured by verdict, a dot for the reference base. Above: the regions of a V gene and the highest frequency any population shows for a difference there. Left: the tree of the alleles. Right: the weakest score of each allele. |
+| Differences along the gene | Each difference of one gene at its base, on a stem from a score of 1, with the CDRs shaded; or the differences of all genes, each at its base counted in its own gene. |
+| Differences in populations | The differences of one gene against every group of people of each dataset, or against the ancestries with their most frequent group, coloured by frequency on a log scale. |
+| Alleles on phased chromosomes | The alleles whose whole sequence lies on phased chromosomes, with how often each continental group carries it. |
+| The fit behind the score | The logistic regression the score comes from: every real variant and every possible change by support, the fitted curve and its 95% range, as a share or as the score. |
+
+Beside the figure, choose the alleles (all, the candidates, the trusted
+alleles, or those in the final table), the gene where the figure needs
+one, the width (89, 120 or 183 mm), the size of the type, the title and a
+panel letter. The figures follow the verdict limit and the final table as
+they are set on the Alleles tab.
+
+Under the figure:
+
+- **Save as SVG**: every line and letter stays editable in Inkscape,
+  Illustrator or Affinity, which also turn it into PDF or EPS.
+- **PNG, 300 dpi** and **PNG, 600 dpi**: for journals that ask for
+  pixels. The resolution is written into the file.
+- **Numbers (TSV)**: the numbers behind the figure, to draw it again
+  elsewhere.
+- **A caption to start from**: what the figure shows, the number of
+  alleles, the limits of the verdict and the datasets, to copy and edit.
+
+## Colours of the page
+
+The switch at the top right sets the page light, dark, or as the computer
+is set (*Auto*). The choice is kept in the browser. Figures for print are
+white in every case.
 
 ## While it runs
 
