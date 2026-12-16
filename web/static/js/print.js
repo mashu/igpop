@@ -226,6 +226,14 @@ export function onDark(fill) {
   return toLab(fill)[0] < 0.62;
 }
 
+/** A circle struck through: something looked for and not found. */
+export function crossedCircle(cx, cy, r, colour = INK) {
+  const d = r * Math.SQRT1_2;
+  return svg('g', { fill: 'none', stroke: colour, 'stroke-width': 0.8 },
+    svg('circle', { cx: round(cx), cy: round(cy), r }),
+    svg('line', { x1: round(cx - d), y1: round(cy + d), x2: round(cx + d), y2: round(cy - d) }));
+}
+
 // ---- Legend keys: each draws its mark at (x, middle line y) ----
 
 const KEY = 7;
@@ -237,6 +245,7 @@ export const keys = {
   ring: (colour = INK, r = 2.6) => ({ width: KEY, draw: (g, x, y) => g.append(svg('circle', { cx: round(x + KEY / 2), cy: round(y), r: r + 0.9, fill: 'none', stroke: colour, 'stroke-width': 0.8 })) }),
   line: (colour, width = 1.2) => ({ width: 12, draw: (g, x, y) => g.append(svg('line', { x1: round(x), x2: round(x + 12), y1: round(y), y2: round(y), stroke: colour, 'stroke-width': width })) }),
   dash: (colour = SOFT) => ({ width: 12, draw: (g, x, y) => g.append(svg('line', { x1: round(x), x2: round(x + 12), y1: round(y), y2: round(y), stroke: colour, 'stroke-width': 0.6, 'stroke-dasharray': '2.5 2' })) }),
+  crossed: (colour = INK, r = 2.6) => ({ width: KEY, draw: (g, x, y) => g.append(crossedCircle(x + KEY / 2, y, r, colour)) }),
   band: (colour) => ({ width: 12, draw: (g, x, y) => g.append(svg('rect', { x: round(x), y: round(y - 3), width: 12, height: 6, fill: colour, 'fill-opacity': 0.18 })) }),
   glyph: (glyph, size, fill = INK, back = null) => ({ width: KEY, draw: (g, x, y) => {
     if (back) g.append(svg('rect', { x: round(x), y: round(y - KEY / 2), width: KEY, height: KEY, fill: back }));
@@ -272,7 +281,9 @@ function legendRows(g, entries, width, size, y0) {
   let [x, y, row] = [0, y0, size * 1.55];
   let extra = 0;
   for (const entry of entries) {
-    const w = entry.key.width + (entry.name ? 3 + textWidth(entry.name, size) : 0);
+    // A name wider than the figure breaks into lines.
+    const lines = entry.name ? wrap(entry.name, size, width - entry.key.width - 3) : [];
+    const w = entry.key.width + (lines.length ? 3 + Math.max(...lines.map((line) => textWidth(line, size))) : 0);
     if (x > 0 && x + w > width) {
       x = 0;
       y += row + extra;
@@ -280,8 +291,8 @@ function legendRows(g, entries, width, size, y0) {
     }
     const mid = y + row / 2 + (entry.key.above || 0);
     entry.key.draw(g, x, mid);
-    if (entry.name) g.append(text(x + entry.key.width + 3, middleY(mid, size), entry.name, size));
-    extra = Math.max(extra, (entry.key.above || 0) + (entry.key.below || 0));
+    lines.forEach((line, i) => g.append(text(x + entry.key.width + 3, middleY(mid, size) + i * size * 1.2, line, size)));
+    extra = Math.max(extra, (entry.key.above || 0) + (entry.key.below || 0), Math.max(0, lines.length - 1) * size * 1.2);
     x += w + gap;
   }
   return y + row + extra - y0;

@@ -8,7 +8,7 @@
 
 import { BASE_VERDICTS, datasetWords, differenceName, geneLayout, inGene, limits, orderGenes, setWords, verdictColour, versionWords } from './fig-data.js?v=BUILD';
 import { svg } from './dom.js?v=BUILD';
-import { GRID, INK, SOFT, axisBottom, figure, keys, logScale, middleY, round, scoreRange, sparseTicks, text, textWidth, tickNumber } from './print.js?v=BUILD';
+import { GRID, INK, SOFT, axisBottom, crossedCircle, figure, keys, logScale, middleY, round, scoreRange, sparseTicks, text, textWidth, tickNumber } from './print.js?v=BUILD';
 import { state } from './state.js?v=BUILD';
 import { given } from './tsv.js?v=BUILD';
 
@@ -36,6 +36,9 @@ const unsupportedBases = (allele) => [
   ...(state.reference.get(allele.allele_name) || []).filter((r) => r.verdict !== 'supported'),
 ];
 const isReference = (row) => row.carries === 'reference';
+/** Every difference supported, yet the phased panel, which has all of
+ *  them, has this exact combination on no chromosome. */
+const unpaired = (allele) => allele.filters === 'sequence_not_in_panel';
 /** Whether the whole sequence lies on phased chromosomes, in a few words:
  *  on how many, where it was found. */
 const phasedWords = (allele) => (allele.hap_status === 'found_exact' && given(allele.hap_exact) ? `found on ${allele.hap_exact}` : PHASED[allele.hap_status] || '');
@@ -77,6 +80,7 @@ function draw({ alleles: chosen, gene, width, smallest, letter, title, options }
     legend: [
       ...BASE_VERDICTS.filter((v) => usedVerdicts.has(v.id)).map((v) => ({ key: keys.box(v.colour), name: `difference, ${v.name}` })),
       keptReference ? { key: keys.outline(verdictColour('inconclusive')), name: 'reference base, not supported' } : null,
+      picked.some(unpaired) ? { key: keys.crossed(INK), name: 'every difference supported, the exact sequence on no phased chromosome' } : null,
       { key: keys.dash(SOFT), name: `limits of the verdict (${state.limit} and 0.1)` },
     ],
     body: (g, inner, paint, type) => {
@@ -86,7 +90,9 @@ function draw({ alleles: chosen, gene, width, smallest, letter, title, options }
       const square = Math.min(row * 0.62, 6);
       const scoreWidth = Math.min(110, Math.max(64, inner * 0.17));
       const phasedWidth = Math.max(...[...Object.values(PHASED), ...picked.map(phasedWords)].map((w) => textWidth(w, type.tick))) + 6;
-      const more = textWidth('+99', type.tick) + 2;
+      // Room after the squares for "+n" and the struck-through circle.
+      const plus = textWidth('+99', type.tick) + 2;
+      const more = plus + square + 4;
       const fixed = nameWidth + scoreWidth + 8;
       // What fits, from left to right: the squares, the phased check, the
       // list of bases. A narrow figure shows fewer squares and drops the rest.
@@ -94,7 +100,8 @@ function draw({ alleles: chosen, gene, width, smallest, letter, title, options }
       const shownSquares = withPhased ? SQUARES : Math.max(4, Math.floor((inner - fixed - more) / (square + 1)));
       const squaresWidth = shownSquares * (square + 1) + more;
       const listX = fixed + squaresWidth + 6 + phasedWidth + 4;
-      const withList = withPhased && inner - listX >= 90;
+      const listWidth = inner - listX;
+      const withList = withPhased && listWidth >= 90;
       if (!withPhased) warning = 'The figure is too narrow for the phased check and the list of bases: choose a wider figure to see them.';
       else if (!withList) warning = 'The figure is too narrow to list the bases: choose a wider figure to see them.';
       const [s0, s1] = [nameWidth, nameWidth + scoreWidth];
@@ -136,11 +143,22 @@ function draw({ alleles: chosen, gene, width, smallest, letter, title, options }
             ? { x: round(x + 0.5), y: round(middle - square / 2 + 0.5), width: round(square - 1), height: round(square - 1), fill: '#ffffff', stroke: verdictColour(base.verdict), 'stroke-width': 1 }
             : { x: round(x), y: round(middle - square / 2), width: round(square), height: round(square), fill: verdictColour(base.verdict) }));
         });
-        if (marks.length > shownSquares) g.append(text(q0 + shownSquares * (square + 1) + 1, middleY(middle, type.tick), `+${marks.length - shownSquares}`, type.tick, { fill: SOFT }));
+        const overflow = marks.length > shownSquares;
+        if (overflow) g.append(text(q0 + shownSquares * (square + 1) + 1, middleY(middle, type.tick), `+${marks.length - shownSquares}`, type.tick, { fill: SOFT }));
+        // Why an allele whose bases are all supported did not pass.
+        if (unpaired(a)) {
+          const after = q0 + Math.min(marks.length, shownSquares) * (square + 1) + (overflow ? plus : 0) + square / 2 + 2;
+          g.append(crossedCircle(after, middle, square / 2, INK));
+        }
         if (withPhased) g.append(text(p0, middleY(middle, type.tick), phasedWords(a), type.tick, { fill: a.hap_status === 'found_exact' ? INK : SOFT }));
         if (withList) {
           // The bases that are not supported, as many as fit the line.
           let x = listX;
+          if (unpaired(a)) {
+            const words = 'every base supported, the exact sequence on no phased chromosome';
+            g.append(text(listX, middleY(middle, type.tick), textWidth(words, type.tick) <= listWidth ? words : 'exact sequence on no phased chromosome', type.tick));
+            return;
+          }
           const words = unsupportedBases(a).map((base) => baseWords(base, layout));
           for (let k = 0; k < words.length; k += 1) {
             const { change, rest } = words[k];
@@ -161,15 +179,16 @@ function draw({ alleles: chosen, gene, width, smallest, letter, title, options }
     },
   });
 
-  const table = [['allele_name', 'gene', 'verdict', 'min_score', 'n_variants', 'unsupported_differences', 'unsupported_reference_bases', 'hap_status', 'bases_not_supported'],
+  const table = [['allele_name', 'gene', 'verdict', 'min_score', 'n_variants', 'unsupported_differences', 'unsupported_reference_bases', 'hap_status', 'filters', 'bases_not_supported'],
     ...rows.filter((r) => r.allele).map(({ allele: a }) => {
       const layout = layouts.get(a.gene);
       const bases = unsupportedBases(a);
-      return [a.allele_name, a.gene, a.verdict, a.min_score, a.n_variants, bases.filter((b) => !isReference(b)).length, bases.filter(isReference).length, a.hap_status,
+      return [a.allele_name, a.gene, a.verdict, a.min_score, a.n_variants, bases.filter((b) => !isReference(b)).length, bases.filter(isReference).length, a.hap_status, a.filters,
         bases.map((b) => { const w = baseWords(b, layout); return `${w.change} ${w.rest}`; }).join('; ')];
     })];
   const caption = `${options.which === 'failed' ? 'Alleles that did not pass' : 'Alleles with at least one base that is not supported by itself'}: ${setWords(picked)}${gene ? ` of ${gene}` : ''}${options.most === 'all' ? '' : `, the ${picked.length} with the weakest support of ${candidates.length}`}${options.order === 'gene' ? ', gene by gene (with how many of the gene\'s alleles are shown), the weakest first' : ', the weakest first'}. `
     + `For each allele: the weakest score among the bases it is judged by, with the limits of the verdict (supported from ${state.limit}, needs confirmation up to 0.1); a square for each difference from the reference genome in the order of the gene, coloured by its verdict, and a framed square for each reference base that is not supported where another allele of the gene differs; whether its whole sequence was found on phased chromosomes, and on how many ("partly testable" or "not testable" when some or all of its differences are not sites of the phased panel); `
+    + `${picked.some(unpaired) ? 'a struck-through circle after the squares marks an allele whose differences are each supported, but whose exact sequence (its differences and no other variant of the panel) lies on none of the phased chromosomes, although the panel has every one of its differences; ' : ''}`
     + 'and the bases that are not supported, each by its change (reference base, number in the gene, allele\'s base, read along the gene; "kept" for a reference base), its rsID, what the population data show and its score. '
     + `Judged with ${versionWords()} against ${datasetWords()}.`;
   return { picture, table, caption, warning };
