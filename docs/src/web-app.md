@@ -109,6 +109,7 @@ colour blindness, and every colour is named in the legend.
 | Figure | Shows |
 |---|---|
 | Verdicts by gene | One bar per gene, split by verdict, with the number of alleles at its end. Genes in chromosome order or by name, in one or more columns. |
+| Differences per allele | The alleles by their number of differences from the reference genome: a bar per number, split by verdict, and under it the same columns gene by gene, with the number of alleles in each cell. Every difference, or single-base differences only; the last column can pool the long tail. |
 | Evidence and novelty | Each allele as a point: its number of differences from the reference genome across, its weakest score upright, the two limits of the verdict as dashed lines. A ring marks an allele supported by haplotype only. |
 | Differences across the locus | Each difference once, at its place on the chromosome, by score; the genes as a track below. |
 | Alleles and positions | The alleles of one gene against its variable positions: the allele's base where it differs, coloured by verdict, a dot for the reference base. Above: the regions of a V gene and the highest frequency any population shows for a difference there. Left: the tree of the alleles. Right: the weakest score of each allele. |
