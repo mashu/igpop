@@ -73,7 +73,7 @@
 /* The fit behind the score: every real variant (blue, at 100%) and
    every possible change (red, at 0%) as a point. */
 .compare { --positive: #2a6fd6; --negative: #cf4a3a; }
-@media (prefers-color-scheme: dark) { .compare { --positive: #6aa5f5; --negative: #ef7f6b; } }
+[data-theme=dark] .compare { --positive: #6aa5f5; --negative: #ef7f6b; }
 .compare .possible-dots path { fill: none; stroke: var(--negative); stroke-width: 1.5; stroke-linecap: round; opacity: 0.45; }
 .compare .possible-dots .sheet { fill: transparent; }
 .compare .real-dot { fill: var(--positive); opacity: 0.85; }

@@ -81,7 +81,7 @@ export function scoreModel() {
 
 // A row of numbers that looks random and is the same every time, so that
 // the points of a picture stay where they are when it is drawn again.
-function shuffler(seed) {
+export function shuffler(seed) {
   let a = seed;
   return () => {
     a = (a + 0x6D2B79F5) | 0;
@@ -96,7 +96,7 @@ function shuffler(seed) {
  *  [log10 of the lowest support, width in steps of ten, how many]. An
  *  analysis kept from an earlier version has them only in eighths of a
  *  step of ten, and weighted by kind. */
-function possibleChanges(model) {
+export function possibleChanges(model) {
   const total = model.counts.arbitrary;
   const exact = model.possible.length > 0;
   const cells = exact

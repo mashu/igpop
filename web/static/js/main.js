@@ -17,12 +17,19 @@
 //   kept, analyses       results kept in the browser between visits
 //   name-editor, genome, locate, gene-list, check    the page before a run
 //   files                files given to the page
+//   print, fig-data      figures for print: their pieces, and what they show
+//   fig-*                one figure each
+//   figures              the tab of figures: choices, preview, saving
 //   main                 this file: wiring
+//
+// theme.js is no module: it sets the colours of the page before anything
+// is drawn, and this file wires its switch.
 
 import { wireAnalyses } from './analyses.js?v=BUILD';
 import { checkFailed, renderCheck, wireCheck } from './check.js?v=BUILD';
 import { $, wireTabs } from './dom.js?v=BUILD';
 import { listen, startWorker } from './engine.js?v=BUILD';
+import { wireFigures } from './figures.js?v=BUILD';
 import { handleFiles, loadExample } from './files.js?v=BUILD';
 import { renderGeneList, wireGeneList } from './gene-list.js?v=BUILD';
 import { locateFailed, locateLog, located } from './locate.js?v=BUILD';
@@ -61,6 +68,22 @@ function wireFiles() {
   for (const button of document.querySelectorAll('[data-restart]')) button.addEventListener('click', () => show('start'));
 }
 
+/** The switch for the colours of the page; theme.js applies the choice. */
+function wireTheme() {
+  const buttons = [...$('theme').querySelectorAll('button')];
+  const mark = () => {
+    const now = document.documentElement.dataset.themeChoice || 'auto';
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.themeChoice === now));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      document.dispatchEvent(new CustomEvent('igpop-theme', { detail: button.dataset.themeChoice }));
+      mark();
+    });
+  }
+  mark();
+}
+
 // What each message of the worker leads to.
 listen('ready', (message) => {
   if (typeof message.geneList !== 'string') {
@@ -82,6 +105,7 @@ listen('log', (message) => logLine(message.message));
 listen('error', (message) => fail(message.message));
 listen('done', (message) => display(message.output.files, message.output.warnings, message.output.summary));
 
+wireTheme();
 wireFiles();
 wireTabs();
 wireResults();
@@ -90,6 +114,7 @@ wireGeneList();
 wireLimit();
 wireNameEditor();
 wireAnalyses();
+wireFigures();
 // The worker is started with the page, so the analysis module is loaded
 // and the stored data counted before the first file is dropped.
 startWorker();
