@@ -9,6 +9,7 @@ import { alongFigure } from './fig-along.js?v=BUILD';
 import { categoriesFigure } from './fig-categories.js?v=BUILD';
 import { differencesFigure, unsupportedFigure } from './fig-differences.js?v=BUILD';
 import { evidenceFigure } from './fig-evidence.js?v=BUILD';
+import { offendersFigure } from './fig-offenders.js?v=BUILD';
 import { locusFigure } from './fig-locus.js?v=BUILD';
 import { matrixFigure } from './fig-matrix.js?v=BUILD';
 import { phasedFigure } from './fig-phased.js?v=BUILD';
@@ -19,7 +20,7 @@ import { MM, pngFile, svgFile } from './print.js?v=BUILD';
 import { on, state } from './state.js?v=BUILD';
 
 // In the order a paper would show them: the set, its genes, the evidence.
-const FIGURES = [verdictsFigure, differencesFigure, unsupportedFigure, categoriesFigure, evidenceFigure, locusFigure, matrixFigure, alongFigure, populationsFigure, phasedFigure, scoreFigure];
+const FIGURES = [verdictsFigure, differencesFigure, unsupportedFigure, offendersFigure, categoriesFigure, evidenceFigure, locusFigure, matrixFigure, alongFigure, populationsFigure, phasedFigure, scoreFigure];
 
 const WIDTHS = [['89', 'one column, 89 mm'], ['120', 'one and a half columns, 120 mm'], ['183', 'full page width, 183 mm']];
 const TYPES = [['7', '7 to 9 pt'], ['8', '8 to 10 pt'], ['6', '6 to 8 pt (below what most journals accept)']];
