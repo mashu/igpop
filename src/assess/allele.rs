@@ -49,7 +49,8 @@ pub struct AlleleResult<'a> {
     /// The verdict from the frequencies of its bases alone.
     pub by_frequency: Verdict,
     /// The verdict: `by_frequency`, raised to `supported` if the allele's
-    /// exact sequence is established as a haplotype.
+    /// exact sequence is established as a haplotype and only one of its
+    /// bases lacks population support.
     pub verdict: Verdict,
     pub reason: String,
     pub notes: Vec<String>,
@@ -240,11 +241,19 @@ pub fn assess_allele<'a>(
         ),
     };
     // An allele whose exact sequence is established as a haplotype is
-    // supported whatever the frequencies of its single variants.
+    // supported although one of its bases is too rare to pass by frequency:
+    // on the phased chromosomes that base lies together with the allele's
+    // other differences, all of which pass. The phase vouches for one base
+    // only; with two or more lacking support, the frequencies decide.
     let undecided = matches!(
         by_frequency,
         Verdict::Inconclusive | Verdict::NeedsConfirmation | Verdict::NotAssessed
     );
+    let lacking = variants.iter().filter(|v| v.verdict != Verdict::Supported).count()
+        + reference
+            .iter()
+            .filter(|v| matches!(v.verdict, Verdict::Inconclusive | Verdict::NeedsConfirmation))
+            .count();
     // The reverse also holds: frequencies show that each variant exists, not
     // that they occur together. A complete lookup that finds the sequence on
     // no phased chromosome leaves the combination unsupported.
@@ -262,10 +271,17 @@ pub fn assess_allele<'a>(
                 exact.an
             ),
         ),
-        (Some(h), _) if undecided => (
+        (Some(h), _) if undecided && lacking == 1 => (
             Verdict::Supported,
             format!(
-                "exact sequence on {} chromosomes of {} people in the phased panel; by frequency alone: {frequency_reason}",
+                "exact sequence on {} chromosomes of {} people in the phased panel, with every other base supported; by frequency alone: {frequency_reason}",
+                h.chromosomes, h.donors
+            ),
+        ),
+        (Some(h), _) if undecided => (
+            by_frequency,
+            format!(
+                "{frequency_reason}; its exact sequence is on {} chromosomes of {} people in the phased panel, but {lacking} of its bases lack population support, and the phase vouches for one at most",
                 h.chromosomes, h.donors
             ),
         ),
@@ -313,16 +329,18 @@ pub fn assess_allele<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assess::haplotype::HaplotypeSupport;
     use crate::assess::{ScoreModel, ScoreSource};
     use crate::config::Limits;
     use crate::evidence::tests::evidence;
     use crate::locus::{Called, Placement};
-    use crate::variant::{reference_base, Kind};
+    use crate::variant::{reference_base, Key, Kind};
 
-    /// An allele identical to the reference, judged at one position where
-    /// another allele of its gene differs.
-    fn verdict_with(copies_of_variant: u32) -> (Verdict, String) {
-        let ev = evidence(&[((100, b"A".to_vec(), b"G".to_vec()), copies_of_variant)]);
+    /// An allele with `variants` and the reference base at `reference`,
+    /// judged against population data with `records` (chromosomes of
+    /// 1,000 carrying each change), without a score curve.
+    fn assess_with(records: &[(Key, u32)], variants: &[Key], reference: &[Key], haplotype: AlleleHaplotype) -> (Verdict, String) {
+        let ev = evidence(records);
         let model = ScoreModel {
             calibration: None,
             source: ScoreSource::None,
@@ -335,6 +353,13 @@ mod tests {
             confirm: 0.1,
             coincidence: 0.05,
         };
+        let called = |key: &Key, kind: Kind| Called {
+            key: key.clone(),
+            kind,
+            allele_pos: (key.0 - 93) as usize,
+            strand_pos: (key.0 - 93) as usize,
+            reverse: false,
+        };
         let placed = Placed {
             allele: "G1*01".to_string(),
             gene: "G1".to_string(),
@@ -342,39 +367,79 @@ mod tests {
             placement: Some(Placement {
                 window: 0,
                 contig: "c".to_string(),
-                span: (94, 120),
+                span: (94, 160),
                 reverse: false,
                 identity: 1.0,
                 score: 54,
                 rival: None,
                 shared: Vec::new(),
                 missing: (0, 0),
-                length: 27,
+                length: 67,
                 agrees: Vec::new(),
                 row: Vec::new(),
                 insertions: Vec::new(),
             }),
-            variants: Vec::new(),
-            reference: vec![Called {
-                key: reference_base(100, b'A'),
-                kind: Kind::Ref,
-                allele_pos: 7,
-                strand_pos: 7,
-                reverse: false,
-            }],
+            variants: variants.iter().map(|k| called(k, Kind::Snv)).collect(),
+            reference: reference.iter().map(|k| called(k, Kind::Ref)).collect(),
         };
         let judge = Judge {
             ev: &ev,
             model: &model,
             limits: &limits,
         };
-        let none = AlleleHaplotype {
+        let result = assess_allele(&judge, &placed, "B", true, Yardstick::No, haplotype, None);
+        (result.verdict, result.reason)
+    }
+
+    fn no_haplotype() -> AlleleHaplotype {
+        AlleleHaplotype {
             assessment: None,
             coincidence: None,
             support: None,
-        };
-        let result = assess_allele(&judge, &placed, "B", true, Yardstick::No, none, None);
-        (result.verdict, result.reason)
+        }
+    }
+
+    /// The exact sequence on five chromosomes of five people.
+    fn found_in_five_people() -> AlleleHaplotype {
+        AlleleHaplotype {
+            assessment: None,
+            coincidence: Some(0.01),
+            support: Some(HaplotypeSupport {
+                chromosomes: 5,
+                donors: 5,
+                coincidence: 0.01,
+            }),
+        }
+    }
+
+    /// An allele identical to the reference, judged at one position where
+    /// another allele of its gene differs.
+    fn verdict_with(copies_of_variant: u32) -> (Verdict, String) {
+        let change: Key = (100, b"A".to_vec(), b"G".to_vec());
+        assess_with(&[(change, copies_of_variant)], &[], &[reference_base(100, b'A')], no_haplotype())
+    }
+
+    #[test]
+    fn the_phase_vouches_for_one_weak_base_at_most() {
+        let change = |pos: u64| -> Key { (pos, b"A".to_vec(), b"G".to_vec()) };
+        // A frequent difference and a rare one, found together: supported.
+        let (verdict, reason) = assess_with(
+            &[(change(100), 300), (change(110), 1)],
+            &[change(100), change(110)],
+            &[],
+            found_in_five_people(),
+        );
+        assert!(verdict == Verdict::Supported, "{} {reason}", verdict.as_str());
+        assert!(reason.starts_with("exact sequence on 5 chromosomes of 5 people"), "{reason}");
+        // Two rare differences: the frequencies decide.
+        let (verdict, reason) = assess_with(
+            &[(change(100), 300), (change(110), 1), (change(120), 1)],
+            &[change(100), change(110), change(120)],
+            &[],
+            found_in_five_people(),
+        );
+        assert!(verdict == Verdict::Inconclusive, "{} {reason}", verdict.as_str());
+        assert!(reason.ends_with("the phase vouches for one at most"), "{reason}");
     }
 
     #[test]

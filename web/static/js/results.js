@@ -192,7 +192,7 @@ function renderDoubt() {
       ...shown.filter((verdict) => counts.some((c) => c[verdict])).map((verdict) => el('span', { class: 'key' }, el('i', { class: `swatch v-${verdict}` }), ` ${VERDICTS[verdict].label.toLowerCase()}`)),
       hint('How to read this', el('span', { class: 'help-text' },
         el('span', { text: `Each bar counts the alleles with that many differences that are not supported by themselves at the current limit (${state.limit}). The colours are the verdicts of the alleles.` }),
-        el('span', { text: 'An allele with unsupported differences can still be supported, when its exact sequence was found on phased chromosomes.' }),
+        el('span', { text: 'An allele with one unsupported difference can still be supported, when it has two or more differences and its exact sequence was found on phased chromosomes of at least two people.' }),
         el('span', { text: 'Select one or more bars to show only those alleles in the list below; select a bar again to release it. The buttons above the list then put the alleles shown into the final table or take them out.' })))),
     el('div', { class: 'doubt-chart', role: 'group', 'aria-label': 'Alleles by number of unsupported differences' }, bars),
     el('p', { class: 'doubt-axis muted', text: 'unsupported differences in the allele' }),

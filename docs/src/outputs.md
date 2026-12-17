@@ -187,10 +187,11 @@ with `--include` and without those named with `--exclude`.
 | Column | Meaning |
 |---|---|
 | `allele_name`, `gene`, `build` | As above. |
-| `verdict` | By frequency, the verdict of the allele's weakest base: a difference, or a reference base at another variable position of its gene. Raised to `supported` when the haplotype check supports the allele. Or `matches_reference` (no variants, and no unsupported reference base), or `not_placed`. |
+| `verdict` | By frequency, the verdict of the allele's weakest base: a difference, or a reference base at another variable position of its gene. Raised to `supported` when the haplotype check supports the allele and only one of its bases lacks population support. Or `matches_reference` (no variants, and no unsupported reference base), or `not_placed`. |
 | `supported_by` | `frequency`, `haplotype` or `frequency+haplotype` for a supported allele; `.` otherwise. |
 | `filters` | Reasons of the variants, and of the reference bases, that fail by frequency, with counts, e.g. `never_observed:1,low_score:1`; `no_coordinates` or `low_identity` if not placed; `.` if none. An allele supported by haplotype keeps them: they say why frequency alone did not suffice. |
 | `hap_status` | Outcome of the [haplotype check](haplotypes.md): `found_exact`, `found_with_extra`, `not_found`, `incomplete`, `untestable`, `not_checked`. |
+| `hap_supports` | `yes` if the haplotype check supports the allele: two or more differences, its exact sequence on at least two chromosomes of at least two people, and `hap_coincidence` below `--coincidence`. Such an allele with one base too rare to pass is `supported` by haplotype. |
 | `reason` | The variants and reference bases behind the verdict, or why the allele was not placed. |
 | `notes` | Circumstances to keep in mind: ambiguous or shared locus, truncated allele, variants at sites failing site QC. |
 | `locus_status` | `ok`, `ambiguous_locus`, `low_identity`, or `no_coordinates`. |
@@ -212,7 +213,7 @@ with `--include` and without those named with `--exclude`.
 | `hap_total` | Founder chromosomes in the panel. |
 | `hap_exact` | Chromosomes carrying all variants and no other panel variant inside the allele. `.` unless every variant was tested. |
 | `hap_exact_donors` | The people carrying those chromosomes. |
-| `hap_coincidence` | Share of arbitrary single-base changes of real chromosomes whose sequence is found on at least `hap_exact` chromosomes. Below `--coincidence` (0.05), with at least two chromosomes, the allele is supported by haplotype. |
+| `hap_coincidence` | Share of arbitrary single-base changes of real chromosomes whose sequence is found on at least `hap_exact` chromosomes. Below `--coincidence` (0.05), with two or more differences and at least two chromosomes of two people, the haplotype check supports the allele (`hap_supports`). |
 | `hap_exact_AF`, `hap_exact_AF_lower95`, `hap_exact_AF_upper95` | Its frequency with exact 95% bounds. |
 | `hap_exact_AFR` ... `hap_exact_SAS` | Carriers / founder chromosomes per superpopulation. |
 | `hap_exact_max_pop` | Superpopulation with the highest lower bound. |
@@ -355,7 +356,7 @@ How much a found haplotype is worth in this run
 |---|---|
 | `chromosomes` | A number of founder chromosomes. |
 | `coincidence` | Share of arbitrary single-base changes of real chromosomes whose sequence is found on at least that many chromosomes. |
-| `supports` | Whether an allele found on that many chromosomes is supported by its haplotype. |
+| `supports` | Whether an allele found on that many chromosomes passes the coincidence test. It is supported by its haplotype if it also has two or more differences, carriers among at least two people, and at most one base that lacks population support. |
 
 ## `<prefix>.alignments.tsv`
 

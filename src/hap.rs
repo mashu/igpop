@@ -281,6 +281,16 @@ impl Coincidence {
     }
 
     /// Share of arbitrary changes found on at least `count` chromosomes.
+    /// A calibration from its counts: changed sequences found on exactly
+    /// `k` chromosomes, of `tried`.
+    #[cfg(test)]
+    pub fn from_counts(found: &[(u32, u64)], tried: u64) -> Self {
+        Coincidence {
+            found: found.iter().copied().collect(),
+            tried,
+        }
+    }
+
     pub fn rate(&self, count: u32) -> f64 {
         if self.tried == 0 {
             return f64::NAN;

@@ -60,26 +60,41 @@ In the IGHV example:
 This share is the column `hap_coincidence` of an allele: how often an
 arbitrary change does as well as this allele did.
 
-**An allele is supported by its haplotype** when
+**The haplotype check supports an allele** (`hap_supports` = `yes`) when
 
-- its exact sequence is found (`found_exact`),
-- on at least two founder chromosomes (a single one can be a genotyping
-  error), and
+- it has **at least two differences** from the reference: the phase can
+  only vouch for differences that occur together. With one difference,
+  "chromosomes with exactly this sequence exist" says no more than the
+  frequency of that difference in the same genomes, which the score has
+  already judged;
+- its exact sequence is found (`found_exact`) on **at least two founder
+  chromosomes of at least two people**: a single chromosome can be a
+  genotyping error, and two chromosomes of one person one artefact called
+  twice (1000 Genomes DNA comes mostly from B-cell lines, whose
+  immunoglobulin loci are rearranged);
 - fewer than 5% of arbitrary changes are found that often
-  (`--coincidence 0.05`).
+  (`--coincidence 0.05`). In the IGHV example that means two chromosomes
+  or more. The table is recomputed in every run and written to
+  `<prefix>.haplotype_calibration.tsv`.
 
-In the IGHV example that means two chromosomes or more. The table is
-recomputed in every run and written to `<prefix>.haplotype_calibration.tsv`.
+**Such an allele is `supported` by its haplotype** (`supported_by` =
+`haplotype`) when, in addition, **all of its bases but one pass by
+frequency**. The one rare base lies, on real chromosomes of different
+people, together with the allele's other differences, all of which are
+established variants. The phase vouches for one base at most: an allele
+with two or more bases that lack support keeps its verdict by frequency,
+and its `reason` says that its sequence was found. An allele that passes by
+frequency and whose haplotype also supports it is `frequency+haplotype`.
 
-Such an allele gets the verdict `supported`, with `supported_by` =
-`haplotype` (or `frequency+haplotype`), even when its single differences
-are too rare to pass by frequency. Of the 566 IGHV alleles, 47 are
-supported by haplotype only and 140 by both.
+Of the 566 IGHV alleles, 15 are supported by haplotype only (each with two
+to five differences, one of them too rare to pass) and 60 by both. A further
+32 alleles, each with a single difference, have their exact sequence on two
+to nine chromosomes; their verdict is the one their frequency gives.
 
-Alleles with two or more differences that pass this test serve a second
-purpose: they join the named trusted alleles as the yardstick of the
-[score](calibration.md), because they are real alleles found by the data,
-rare ones included.
+Alleles the haplotype check supports serve a second purpose, whatever
+their frequencies: they join the named trusted alleles as the yardstick of
+the [score](calibration.md), because they are real alleles found by the
+data, rare ones included.
 
 ## When the check speaks against an allele
 
@@ -106,10 +121,11 @@ as supported.
   get `found_exact`, 4 `found_with_extra`, none `not_found`, and 322 cannot
   be fully tested. `incomplete` and `untestable` say nothing about the
   allele.
-- **For one difference it is not new evidence.** For an allele with a
-  single difference, "exact haplotype found" and "the variant has this
-  frequency in 1000 Genomes" are largely the same fact. The check adds the
-  most for alleles with several differences.
+- **For one difference it is not new evidence**, so it never decides:
+  "exact haplotype found" and "the variant has this frequency in 1000
+  Genomes" are the same fact from the same genomes, and the score reads it
+  with a calibration fitted on far more variants. The check adds evidence
+  only for alleles with several differences.
 - **The comparison is with single-base errors.** Other artefacts are not
   arbitrary: reads of a duplicated gene assigned to the wrong gene produce
   the same pseudo-variant in repertoire data and in short-read population
@@ -141,6 +157,11 @@ too.
 - Phasing is statistical. Inside one gene (a few hundred bases) switch
   errors are rare, but rare variants are phased less reliably than common
   ones.
+- The panel's DNA comes mostly from B-cell lines. In their immunoglobulin
+  loci one or both chromosomes are rearranged, so a stretch can be missing
+  from one chromosome and look homozygous, and a clonal line can carry
+  somatic changes. Counting people, not only chromosomes, guards against
+  one cell line deciding an allele.
 - "No other variant inside the allele" covers the allele's own stretch
   only, not the flanks. A truncated allele is compared over its length.
 - Structural variants of the panel that overlap the gene count as "other
@@ -151,7 +172,7 @@ too.
 
 | Option | Meaning |
 |---|---|
-| `--coincidence` | Share of arbitrary changes that may do as well as an allele supported by haplotype (default 0.05). Lower is stricter. |
+| `--coincidence` | Share of arbitrary changes that may do as well as an allele supported by haplotype (default 0.05). Lower is stricter. The other conditions (two differences, two people, one weak base at most) are fixed. |
 | `--no-haplotypes` | Skip the check (saves about 30 MB of download for a full IGHV set). |
 | `--phased-vcf` | Another phased VCF with genotypes; `{contig}` is replaced. |
 | `--pedigree` | Sample table for it: family, sample, father, mother, sex, population, superpopulation. |

@@ -41,6 +41,9 @@ pub fn alleles_table<'a>() -> Table<AlleleResult<'a>> {
             |r: &R| if r.notes.is_empty() { ".".to_string() } else { r.notes.join("; ") },
         )
         .col("hap_status", |r: &R| r.hap_status().to_string())
+        .col("hap_supports", |r: &R| {
+            if r.haplotype_support.is_some() { "yes" } else { "no" }.to_string()
+        })
         .col("locus_status", |r: &R| r.placed.status.as_str().to_string())
         .col("shares_locus_with", |r: &R| r.placed.shared())
         .col("trusted", |r: &R| {

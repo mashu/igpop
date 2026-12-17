@@ -75,7 +75,7 @@ function draw({ alleles, gene, width, smallest, letter, title, options }) {
     ...scored.map((a) => [a.allele_name, a.gene, a.verdict, a.supported_by, a.n_variants, a.min_score, a.min_score_base])];
   const caption = `${setWords(scored)}${gene ? ` of ${gene}` : ''}, each a point at its number of differences from the reference genome and the weakest score among the bases it is judged by: its differences, and the reference bases it has where another allele of its gene differs. `
     + `The score says how many times more typical a base's population support is of real variants than of arbitrary changes; an allele is only as well supported as its weakest base. Dashed lines: supported from a score of ${state.limit}, needs confirmation up to 0.1. `
-    + `${byHaplotype ? 'A ring marks an allele supported by haplotype only: frequency alone does not suffice, but its exact sequence was found on phased chromosomes. ' : ''}${options.spread === 'spread' ? 'Points are spread out sideways around their number so that they hide each other less. ' : ''}`
+    + `${byHaplotype ? 'A ring marks an allele supported by haplotype only: one of its bases is too rare to pass, but its exact sequence, with two or more differences, lies on phased chromosomes of at least two people. ' : ''}${options.spread === 'spread' ? 'Points are spread out sideways around their number so that they hide each other less. ' : ''}`
     + `Judged with ${versionWords()} against ${datasetWords()}.${left ? ` ${left} allele${left === 1 ? ' has' : 's have'} no score and ${left === 1 ? 'is' : 'are'} not shown.` : ''}`;
   return { picture, table, caption };
 }

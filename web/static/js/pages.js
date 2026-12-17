@@ -90,7 +90,7 @@ export function renderMethod() {
   const points = [0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1];
   view.append(
     el('h3', { text: 'How the score was made' }),
-    el('p', { text: 'The score of a difference is a likelihood ratio: how many times more typical its population support is of the variants of real alleles than of arbitrary single-base changes in the same genes. Above 1 the data speak for a real variant, below 1 against; near 1 they say nothing either way. Real alleles are the named trusted ones and those confirmed as haplotypes (two or more differences found together on phased chromosomes).' }),
+    el('p', { text: 'The score of a difference is a likelihood ratio: how many times more typical its population support is of the variants of real alleles than of arbitrary single-base changes in the same genes. Above 1 the data speak for a real variant, below 1 against; near 1 they say nothing either way. Real alleles are the named trusted ones and those confirmed as haplotypes (two or more differences found together on phased chromosomes of at least two people).' }),
     el('p', { text: `The score is a smooth curve of support, fitted to all ${model.counts.trusted} real variants and all ${model.counts.arbitrary.toLocaleString('en')} possible changes at once. Two differences with nearly the same support therefore get nearly the same score. A change that no dataset has seen is a case of its own, with a score of ${scoreText(model.never)}.${mixWords(model)}` }),
     el('p', {}, 'Scores in use: ', el('b', { text: source }), '.'),
     el('p', { class: 'muted' }, 'The score, and the fit it comes from ', hint('How to read this figure', comparisonHelp(model, true))),
@@ -118,7 +118,7 @@ export function renderMethod() {
     const hapRows = parseTSV(hapText).filter((r) => ['1', '2', '3', '5', '10', '20', '50'].includes(r.chromosomes));
     view.append(
       el('h3', { text: 'How much is a found haplotype worth?' }),
-      el('p', { text: 'Every founder chromosome of the phased panel was changed one base at a time, and the changed sequence looked up among the chromosomes. This is what an error on a real allele would look like. An allele is supported by its haplotype when its exact sequence is found more often than all but 5% of such changes, and on at least two chromosomes.' }),
+      el('p', { text: 'Every founder chromosome of the phased panel was changed one base at a time, and the changed sequence looked up among the chromosomes. This is what an error on a real allele would look like. An allele with two or more differences is supported by its haplotype when its exact sequence is found more often than all but 5% of such changes, on chromosomes of at least two people, and at most one of its bases lacks population support. With a single difference the phase adds nothing to the frequency of that difference in the same genomes, so it never decides.' }),
       el('div', { class: 'scroll' }, el('table', { class: 'calibration' },
         el('thead', {}, el('tr', {}, ...['Found on at least', 'Share of arbitrary changes', 'Counts as support'].map((h) => el('th', { scope: 'col', text: h })))),
         el('tbody', {}, hapRows.map((r) => el('tr', {},
