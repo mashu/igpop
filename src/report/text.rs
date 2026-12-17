@@ -160,9 +160,11 @@ pub(super) fn write_report(r: &View) -> String {
             Some(required) => {
                 let _ = writeln!(
                     o,
-                    "\nAn allele is supported by its haplotype when its exact sequence is on at least {required} founder chromosomes: \
-                     fewer than {}% of arbitrary changes are found that often (`--coincidence`), and never on a single chromosome, \
-                     which can be a genotyping error.",
+                    "\nAn allele is supported by its haplotype when it has two or more differences, all of its bases but one pass by \
+                     frequency, and its exact sequence is on at least {required} founder chromosomes of at least two people: fewer than \
+                     {}% of arbitrary changes are found that often (`--coincidence`). One chromosome can be a genotyping error, and two \
+                     chromosomes of one person one artefact called twice. With a single difference the check never decides: it and the \
+                     frequency of that difference are the same evidence from the same genomes.",
                     100.0 * r.coincidence_limit
                 );
             }
@@ -176,9 +178,9 @@ pub(super) fn write_report(r: &View) -> String {
         }
         let _ = writeln!(
             o,
-            "\nThe outcomes other than `found_exact` say little against an allele: the panel leaves out \
-             variants seen once and sites that fail quality filters, holds a few thousand chromosomes, and rests on short reads. \
-             For an allele with a single difference, the haplotype check and the frequency of that difference are largely the same evidence. \
+            "\n`incomplete` and `untestable` say nothing about an allele: the panel leaves out variants seen once and sites that \
+             fail quality filters, holds a few thousand chromosomes, and rests on short reads. `found_with_extra` and `not_found` \
+             make an allele whose bases all pass `inconclusive`: each difference exists, the combination was not seen. \
              Counts per superpopulation are in the `hap_*` columns of `{}.alleles.tsv`.\n",
             r.prefix
         );

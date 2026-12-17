@@ -6,6 +6,15 @@ use crate::hap;
 use crate::locus::{Placed, Status, Window};
 use crate::stats;
 
+/// With one difference, "its exact sequence is on these chromosomes" says
+/// no more than the frequency of that difference in the same genomes: the
+/// phase can only vouch for differences that occur together.
+pub const MIN_DIFFERENCES: usize = 2;
+
+/// The people the chromosomes must come from: two chromosomes of one person
+/// can be one artefact called twice.
+pub const MIN_PEOPLE: u32 = 2;
+
 /// The haplotype check supports an allele.
 #[derive(Clone, Copy)]
 pub struct HaplotypeSupport {
@@ -73,10 +82,13 @@ impl HaplotypeCheck {
         }
     }
 
-    /// The check of the allele at `index`. Its haplotype supports it if
-    /// the exact sequence is on at least two founder chromosomes (one can
-    /// be a genotyping error) and fewer than `limit` of arbitrary changes
-    /// are found that often.
+    /// The check of the allele at `index`. Its haplotype supports it if it
+    /// has at least two differences, so that the phase says something the
+    /// frequencies of its single differences do not; its exact sequence is
+    /// on at least two founder chromosomes of at least two people (one
+    /// chromosome can be a genotyping error, and one person, a cell line
+    /// whose immunoglobulin loci are rearranged); and fewer than `limit` of
+    /// arbitrary changes are found that often.
     pub fn of(&self, index: usize, n_variants: usize, limit: f64) -> AlleleHaplotype {
         self.judge(self.alleles[index].clone(), n_variants, limit)
     }
@@ -101,11 +113,15 @@ impl HaplotypeCheck {
             _ => None,
         };
         let support = match (exact, coincidence, &assessment) {
-            (Some(chromosomes), Some(rate), Some(a)) if chromosomes >= 2 && rate <= limit => Some(HaplotypeSupport {
-                chromosomes,
-                donors: a.exact_donors.unwrap_or(0),
-                coincidence: rate,
-            }),
+            (Some(chromosomes), Some(rate), Some(a))
+                if n_variants >= MIN_DIFFERENCES && chromosomes >= 2 && a.exact_donors.unwrap_or(0) >= MIN_PEOPLE && rate <= limit =>
+            {
+                Some(HaplotypeSupport {
+                    chromosomes,
+                    donors: a.exact_donors.unwrap_or(0),
+                    coincidence: rate,
+                })
+            }
             _ => None,
         };
         AlleleHaplotype {
@@ -119,5 +135,46 @@ impl HaplotypeCheck {
     pub fn required(&self, limit: f64) -> Option<u32> {
         let coincidence = self.coincidence.as_ref()?;
         (2..=100_000).find(|c| coincidence.rate(*c) <= limit)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stats::PopCount;
+
+    /// The exact sequence on `chromosomes` chromosomes of `people` people.
+    fn found_on(chromosomes: u32, people: u32) -> hap::Assessment {
+        let mut exact = [PopCount::default(); 5];
+        exact[0] = PopCount::new(chromosomes, 1000);
+        hap::Assessment {
+            untested: Vec::new(),
+            carrying: exact,
+            exact: Some(exact),
+            exact_donors: Some(people),
+        }
+    }
+
+    #[test]
+    fn the_phase_counts_for_differences_found_together_in_two_people() {
+        // Of 1,000 arbitrary changes, 30 are found on one chromosome and 10
+        // on two or more.
+        let check = HaplotypeCheck {
+            alleles: Vec::new(),
+            coincidence: Some(hap::Coincidence::from_counts(&[(1, 30), (2, 10)], 1000)),
+        };
+        let supports = |chromosomes, people, differences| {
+            check
+                .judge(Some(found_on(chromosomes, people)), differences, 0.05)
+                .support
+                .is_some()
+        };
+        assert!(supports(5, 5, 2));
+        // One difference: the same fact as its frequency in these genomes.
+        assert!(!supports(5, 5, 1));
+        // Two chromosomes of one person.
+        assert!(!supports(2, 1, 2));
+        // One chromosome.
+        assert!(!supports(1, 1, 2));
     }
 }

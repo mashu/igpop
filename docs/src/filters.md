@@ -70,9 +70,11 @@ the reliability of the data, not the allele:
 - what the datasets say about the quality of a site (`site_quality`,
   `site_qc_flagged`; see [Site quality filters](site-qc.md));
 - an ambiguous or shared locus (`notes`);
-- a haplotype check without an answer (`incomplete`, `untestable`). The
-  check can only help an allele: found on enough chromosomes, it makes
-  the allele `supported` ([The haplotype check](haplotypes.md)).
+- a haplotype check without an answer (`incomplete`, `untestable`). Where
+  it answers, the check can raise an allele with two or more differences
+  and one weak base to `supported`, and make an allele whose bases all
+  pass `inconclusive` when its sequence is on no phased chromosome
+  ([The haplotype check](haplotypes.md)).
 
 To be stricter, filter `alleles.tsv` yourself, e.g. keep only
 `supported_by == frequency+haplotype`, or drop alleles with a `notes`

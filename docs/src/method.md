@@ -445,9 +445,15 @@ variants are found that often. See [The haplotype check](haplotypes.md).
    `not_assessed`, as before.
 3. An allele identical to the reference over its length, with no
    unsupported reference base: `matches_reference`.
-4. **An allele established as a haplotype is `supported`** whatever its
-   single bases say. Its whole sequence was found in people, which
-   is stronger than any statement about its parts.
+4. **An allele established as a haplotype, with one base too rare to
+   pass, is `supported`.** It has at least two differences, all its other
+   bases pass by frequency, and its exact sequence lies on phased
+   chromosomes of at least two people, more often than an arbitrary
+   change of a real chromosome would be: the rare base sits on real
+   chromosomes together with established variants. With a single
+   difference the phase adds nothing to that difference's frequency in
+   the same genomes and never decides; with two or more weak bases the
+   frequencies decide.
 5. **An allele whose bases all pass, but whose sequence a complete
    lookup finds on no phased chromosome, is `inconclusive`**
    (`sequence_not_in_panel`): each difference exists, the combination was

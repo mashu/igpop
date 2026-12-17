@@ -226,9 +226,11 @@ struct Args {
     common: f64,
     /// How rarely chance may match an allele found on phased chromosomes.
     ///
-    /// An allele whose exact sequence is found on phased chromosomes is
-    /// `supported` if fewer than this share of arbitrary single-base
-    /// changes of real chromosomes are found as often.
+    /// An allele with two or more differences, one of its bases too rare to
+    /// pass by frequency and all others passing, is `supported` if its exact
+    /// sequence is on phased chromosomes of at least two people and fewer
+    /// than this share of arbitrary single-base changes of real chromosomes
+    /// are found as often. With one difference the phase never decides.
     #[arg(long, value_name = "SHARE", default_value_t = 0.05, value_parser = share, help_heading = LIMITS)]
     coincidence: f64,
 

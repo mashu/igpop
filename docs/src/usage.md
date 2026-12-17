@@ -69,7 +69,7 @@ The headings are those of `igpop variants --help`.
 | `--supported-score` | `2` | A base with at least this score is `supported`. |
 | `--confirm-score` | `0.1` | A base with at most this score is `needs_confirmation`. |
 | `--common` | `0.01` | Frequency a base must demonstrably reach in some population to be `common`, and supported whatever its score. |
-| `--coincidence` | `0.05` | An allele found as an exact haplotype is `supported` if fewer than this share of arbitrary changes are found as often. |
+| `--coincidence` | `0.05` | An allele with two or more differences and one base too rare to pass is `supported` if its exact sequence is on chromosomes of two or more people and fewer than this share of arbitrary changes are found as often. |
 
 ### Final table
 

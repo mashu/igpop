@@ -5,7 +5,7 @@ import { el } from './dom.js?v=BUILD';
 import { given } from './tsv.js?v=BUILD';
 
 export const VERDICTS = {
-  supported: { label: 'Supported', icon: '✓', help: 'Every difference from the reference is an established population variant, and so is the reference base wherever another allele of the gene differs; or the exact sequence of the allele is established on phased chromosomes.' },
+  supported: { label: 'Supported', icon: '✓', help: 'Every difference from the reference is an established population variant, and so is the reference base wherever another allele of the gene differs; or all but one of its bases are, and its exact sequence, with two or more differences, is established on phased chromosomes of at least two people.' },
   inconclusive: { label: 'Inconclusive', icon: '?', help: 'At least one base the allele is judged by is seen in people, but too rarely to tell a real variant from an error.' },
   needs_confirmation: { label: 'Needs confirmation', icon: '!', help: 'At least one base the allele is judged by looks like an arbitrary base change. Confirm it independently.' },
   not_assessed: { label: 'Not assessed', icon: '–', help: 'No population data could be read for at least one difference.' },
@@ -48,7 +48,7 @@ export const OUTPUTS = ['report.md', 'final.tsv', 'alleles.tsv', 'variants.tsv',
 
 export const ROUTES = {
   frequency: { label: 'by frequency', help: 'Each difference is an established population variant.' },
-  haplotype: { label: 'by haplotype', help: 'The exact sequence is established on phased chromosomes; by frequency alone it would not pass.' },
+  haplotype: { label: 'by haplotype', help: 'Two or more differences, found together as this exact sequence on phased chromosomes of at least two people; one base is too rare to pass by frequency, every other base passes.' },
   'frequency+haplotype': { label: 'by frequency and haplotype', help: 'Each difference is an established variant, and the exact sequence is established on phased chromosomes.' },
 };
 

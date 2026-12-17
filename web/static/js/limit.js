@@ -28,7 +28,14 @@ export function rememberVerdicts(files) {
 function variantVerdict(v, limit) {
   if (v.class === 'common') return 'supported';
   if (v.class === 'not_assessed') return 'not_assessed';
-  if (given(v.score)) return Number(v.score) >= limit ? 'supported' : Number(v.score) <= CONFIRM ? 'needs_confirmation' : 'inconclusive';
+  if (given(v.score)) {
+    if (Number(v.score) >= limit) return 'supported';
+    // Which side of the confirmation limit a base is on does not move
+    // with the limit for "supported": take it from the run, which read the
+    // score before the table rounded it (0.1004 is written 0.100).
+    if (['needs_confirmation', 'inconclusive'].includes(v.run.verdict)) return v.run.verdict;
+    return Number(v.score) <= CONFIRM ? 'needs_confirmation' : 'inconclusive';
+  }
   return v.class === 'absent' ? 'needs_confirmation' : 'inconclusive';
 }
 
@@ -63,9 +70,13 @@ export function applyLimit(limit) {
     const byFrequency = ['needs_confirmation', 'inconclusive'].find((x) => verdicts.includes(x))
       || (!variants.length ? 'matches_reference' : verdicts.includes('not_assessed') ? 'not_assessed' : 'supported');
     if (byFrequency === 'matches_reference') { Object.assign(a, a.run.verdict === 'matches_reference' ? a.run : { verdict: 'matches_reference', supported_by: '.', filters: '.', reason: 'no difference from the reference genome' }); continue; }
-    // Known from the run: whether the haplotype check supports the allele,
+    // Known from the run: whether the haplotype check supports the allele
+    // (two or more differences, its exact sequence in two or more people),
     // and whether a complete lookup found its sequence on no chromosome.
-    const haplotype = (a.run.supported_by || '').includes('haplotype');
+    // Runs before hap_supports was written tell only through supported_by.
+    const haplotype = given(a.hap_supports) ? a.hap_supports === 'yes' : (a.run.supported_by || '').includes('haplotype');
+    // The phase vouches for one base that lacks support, not for more.
+    const lacking = variants.filter((v) => v.verdict !== 'supported').length + weak.length;
     const absent = given(a.hap_exact) && Number(a.hap_exact) === 0;
     const words = { needs_confirmation: 'without population support', inconclusive: 'with weak population support', not_assessed: 'without population data' };
     const unknown = reference.filter((v) => v.verdict === 'not_assessed').length;
@@ -78,12 +89,14 @@ export function applyLimit(limit) {
     const counted = FILTER_ORDER.map((f) => [f, held.filter((v) => given(v.filters) && v.filters.split(',').includes(f)).length]).filter(([, k]) => k > 0);
     if (byFrequency === 'supported' && absent) {
       Object.assign(a, { verdict: 'inconclusive', supported_by: '.', filters: 'sequence_not_in_panel', reason: `every variant has population support, but none of the ${given(a.hap_total) ? a.hap_total : ''} phased chromosomes has this exact sequence` });
-    } else if (byFrequency !== 'supported' && haplotype) {
+    } else if (byFrequency !== 'supported' && haplotype && lacking === 1) {
       Object.assign(a, { verdict: 'supported', supported_by: 'haplotype', filters: counted.map(([f, k]) => `${f}:${k}`).join(',') || '.',
-        reason: a.run.supported_by === 'haplotype' ? a.run.reason : `exact sequence on phased chromosomes; by frequency alone: ${frequencyReason}` });
+        reason: a.run.supported_by === 'haplotype' ? a.run.reason : `exact sequence on ${a.hap_exact} chromosomes of ${a.hap_exact_donors} people in the phased panel, with every other base supported; by frequency alone: ${frequencyReason}` });
     } else {
+      const vouched = byFrequency !== 'supported' && haplotype
+        ? `; its exact sequence is on ${a.hap_exact} chromosomes of ${a.hap_exact_donors} people in the phased panel, but ${lacking} of its bases lack population support, and the phase vouches for one at most` : '';
       Object.assign(a, { verdict: byFrequency, supported_by: byFrequency === 'supported' ? (haplotype ? 'frequency+haplotype' : 'frequency') : '.',
-        filters: counted.map(([f, k]) => `${f}:${k}`).join(',') || '.', reason: frequencyReason });
+        filters: counted.map(([f, k]) => `${f}:${k}`).join(',') || '.', reason: `${frequencyReason}${vouched}` });
     }
   }
   // The tables to download follow the limit.

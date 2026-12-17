@@ -76,7 +76,7 @@ function draw({ alleles, width, smallest, letter, title, options }) {
   const other = genes.filter((gene) => genePlace(gene) && genePlace(gene).build !== state.build).length;
   const caption = `Verdicts of ${setWords(alleles)} in ${genes.length} genes, judged with ${versionWords()} against ${datasetWords()}. `
     + 'Each bar counts the alleles of one gene by verdict. An allele is supported by frequency when every base it is judged by (its differences from the reference genome, and its reference bases where another allele of its gene differs) '
-    + `is common in some population or has a score of at least ${state.limit}. It is supported by haplotype only when frequency alone does not suffice but its exact sequence was found on phased chromosomes, more often than an arbitrary change of a real sequence would be. `
+    + `is common in some population or has a score of at least ${state.limit}. It is supported by haplotype only when exactly one of its bases is too rare to pass, but its exact sequence, with two or more differences, lies on phased chromosomes of at least two people, more often than an arbitrary change of a real sequence would. `
     + (options.order === 'name' ? 'Genes are ordered by name.' : `Genes are in chromosome order on ${state.build}${other ? `; the ${other} genes judged on the other build follow` : ''}.`);
   return { picture, table, caption };
 }

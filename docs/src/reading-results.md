@@ -44,8 +44,9 @@ one family has no population support either.
 - **`supported_by`** says which evidence made an allele `supported`:
   `frequency`, `haplotype` or `frequency+haplotype`.
 - **`hap_status`** says whether the whole combination of variants was
-  found on one chromosome in phased genomes. It often has no answer;
-  when it finds the allele on enough chromosomes, the allele is
+  found on one chromosome in phased genomes. It often has no answer.
+  When an allele with two or more differences is found in enough people,
+  and only one of its bases is too rare to pass, the allele is
   `supported`. See [The haplotype check](haplotypes.md).
 
 ## The `reason` and `notes` columns
@@ -123,10 +124,17 @@ at roughly 0.1 to 1%. Real rare variants and errors that happen to hit a
 real variant both occur at this level (score 2), and its site is not in the
 phased panel, so the haplotype check has no answer.
 
-**`IGHV1-24*01_S7069`: supported by haplotype.** By frequency its one
-difference is equally weak. But chromosomes with exactly this sequence
-exist in 9 people of the phased panel, which fewer than 1 in 300 arbitrary
-changes achieve.
+**`IGHV3-64*01_S9062`: supported by haplotype.** Two of its three
+differences are common; the third (rs143190732) is too rare to pass on its
+own (score 1.7). But chromosomes with exactly this sequence, the rare base
+together with the two common ones, exist in 5 people of the phased panel,
+which about 1 in 200 arbitrary changes achieve.
+
+**`IGHV1-24*01_S7069`: inconclusive, though found on phased chromosomes.**
+Its single difference is rare (score 0.76). Chromosomes with exactly this
+sequence exist in 9 people, but with one difference that is the same fact
+as the frequency of the difference in the same genomes, and the score has
+already weighed it.
 
 **`IGHV1-24*01_S1381`: supported by frequency and haplotype.** Its exact
 sequence is on 72 phased chromosomes of 64 people, 70 of them African: a
